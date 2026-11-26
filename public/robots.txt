@@ -1,3 +1,27 @@
+# クリニックマッチ（https://clinicmatch.org）
+# 検索エンジン・AI検索のクローラーは公開ページを自由に参照できます。
+# 会員・運営画面とAPIはクロール対象外です。
+
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /api/
+
+# AI検索・AIアシスタント向けクローラー（明示的に許可）
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin
+Disallow: /account
+Disallow: /api/
+
 Sitemap: https://clinicmatch.org/sitemap-index.xml

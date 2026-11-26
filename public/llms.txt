@@ -1,0 +1,63 @@
+# クリニックマッチ
+
+> クリニックマッチ（https://clinicmatch.org）は、美容医療機器の中古売買を仲介するマーケットです。売りたいクリニックと買いたいクリニックの条件を運営が整理し、あいだに入って取引を進めます。脱毛機・ピコレーザー・IPL・HIFU・RF・痩身機器などを扱い、相談は匿名で受け付けています。運営はあるそら株式会社（千葉県長生郡一宮町、法人番号 8040001139883）です。
+
+## サービス
+
+- [トップページ](https://clinicmatch.org/): サービス概要、成約事例、よくある質問
+- [在庫・取引事例をさがす](https://clinicmatch.org/cases): 募集中の在庫と成約事例をカテゴリ・エリア・価格で検索
+- [出品・購入を相談する](https://clinicmatch.org/consult): 売り手・買い手どちらからでも匿名で相談（約2分）
+- [売りたい機器を登録・相談する](https://clinicmatch.org/contact/sell)
+- [買いたい機器を登録・相談する](https://clinicmatch.org/contact/buy)
+- [運営会社について](https://clinicmatch.org/about): あるそら株式会社の会社情報
+
+## 取扱機器カテゴリ
+
+- [取扱機器カテゴリ一覧](https://clinicmatch.org/categories)
+- [脱毛機](https://clinicmatch.org/categories/hair-removal): ジェントルマックスプロ、メディオスター、ソプラノなど
+- [ピコレーザー](https://clinicmatch.org/categories/pico-laser): ピコシュア、ピコウェイ、エンライトンなど
+- [YAG・Qスイッチレーザー](https://clinicmatch.org/categories/yag)
+- [CO2レーザー](https://clinicmatch.org/categories/co2)
+- [IPL・光治療](https://clinicmatch.org/categories/ipl)
+- [HIFU](https://clinicmatch.org/categories/hifu)
+- [RF・高周波](https://clinicmatch.org/categories/rf)
+- [痩身・ボディ](https://clinicmatch.org/categories/body)
+- [ピーリング・導入](https://clinicmatch.org/categories/facial-care)
+- [診断・測定機器](https://clinicmatch.org/categories/diagnostics)
+
+## 売却ガイド
+
+- [中古美容医療機器の売却チャネル比較｜仲介・買取・オークション](https://clinicmatch.org/blog/sell-channels-comparison): 仲介・買取・オークション・個人売買を価格、時間、リスク、手間で比較
+- [美容医療機器の査定額を上げる5つの準備](https://clinicmatch.org/blog/maximize-resale-value)
+- [閉院・移転時の医療機器一括売却ガイド](https://clinicmatch.org/blog/clinic-closing-equipment)
+- [リース満了後の機器、売れる？売れない？](https://clinicmatch.org/blog/lease-end-equipment)
+
+## 購入ガイド
+
+- [失敗しない中古美容医療機器の購入チェックリスト](https://clinicmatch.org/blog/purchase-checklist)
+- [美容クリニック開業時の機器選び｜新品・中古・リースの使い分け](https://clinicmatch.org/blog/clinic-opening-equipment)
+- [美容医療機器のリース vs 購入｜5年間のコスト比較](https://clinicmatch.org/blog/lease-vs-purchase)
+- [脱毛機は新品と中古どっちが得？｜5年間の総コスト比較](https://clinicmatch.org/blog/new-vs-used-hair-removal)
+- [医療機器の保守契約とは｜中古購入後のメーカー対応](https://clinicmatch.org/blog/maintenance-contracts): Candela、Cynosure、Lumenis、Allergan、Alma、BTL の保守継承を比較
+- [ハンドピース・消耗品の入手性で選ぶ中古機器](https://clinicmatch.org/blog/consumables-availability)
+- [中古医療機器の搬入・設置・電源・保管 完全ガイド](https://clinicmatch.org/blog/installation-guide)
+
+## 相場・機種比較
+
+- [ジェントルマックスプロの中古相場｜年式・状態で変わる価格帯](https://clinicmatch.org/blog/gentle-max-pro-pricing)
+- [ピコウェイ vs エンライトン｜中古ピコレーザーの選び方](https://clinicmatch.org/blog/pico-comparison)
+- [HIFU機器の中古選び｜ウルセラ・ダブロ・ウルトラフォーマー比較](https://clinicmatch.org/blog/hifu-comparison)
+- [サーマクール vs ポテンツァ｜中古RF機器の選び方](https://clinicmatch.org/blog/rf-comparison)
+- [美容医療機器の市場動向2026｜国内相場と海外需要から読む](https://clinicmatch.org/blog/market-trends-2025)
+
+## 法務・リスク
+
+- [中古美容医療機器の薬機法ガイド｜個人売買のリスク](https://clinicmatch.org/blog/pharmaceutical-affairs-law)
+- [美容医療機器の個人間売買はなぜ危険か](https://clinicmatch.org/blog/peer-to-peer-risks)
+- [中古美容医療機器の真贋確認｜偽物・並行輸入品の見分け方](https://clinicmatch.org/blog/authenticity-verification)
+- [美容医療機器の耐用年数と減価償却｜税務のポイント](https://clinicmatch.org/blog/depreciation-tax-guide)
+
+## Optional
+
+- [ブログ記事一覧](https://clinicmatch.org/blog)
+- [サイトマップ](https://clinicmatch.org/sitemap-index.xml)

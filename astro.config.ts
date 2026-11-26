@@ -34,6 +34,14 @@ export default defineConfig({
       applyBaseStyles: false,
     }),
     sitemap({
+      // 会員・運営画面、送信完了ページ、タグ一覧（noindex）は検索・AIクローラーに渡さない
+      filter: (page) => {
+        const { pathname } = new URL(page);
+        if (/^\/(admin|account|auth|api)(\/|$)/.test(pathname)) return false;
+        if (/^\/tag\//.test(pathname)) return false;
+        if (/\/thanks\/?$/.test(pathname)) return false;
+        return true;
+      },
       i18n: {
         defaultLocale: 'ja',
         locales: {

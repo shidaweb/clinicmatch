@@ -10,7 +10,7 @@ const sessionUser = hasSupabaseConfig(Astro.locals as never)
   ? (await createSupabaseServerClient(Astro.cookies, Astro.locals as never).auth.getUser()).data.user
   : null;
 const resuming = Boolean(sessionUser && Astro.url.searchParams.has('complete'));
-const metadata = { title: '会員登録', showConsultBlock: false };
+const metadata = { title: '会員登録', showConsultBlock: false, robots: { index: false, follow: true } };
 const initialTradeSide = ['sell', 'buy', 'both'].includes(Astro.url.searchParams.get('trade_side') ?? '')
   ? (Astro.url.searchParams.get('trade_side') as 'sell' | 'buy' | 'both')
   : 'both';

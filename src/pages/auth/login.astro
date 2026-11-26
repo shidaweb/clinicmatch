@@ -10,7 +10,7 @@ const resent = Astro.url.searchParams.has('resent');
 const error = Astro.url.searchParams.get('error');
 const confirmExpired = error === 'confirm';
 
-const metadata = { title: 'ログイン', showConsultBlock: false };
+const metadata = { title: 'ログイン', showConsultBlock: false, robots: { index: false, follow: true } };
 ---
 
 <Layout metadata={metadata}>

@@ -1,23 +1,31 @@
 ---
-import Layout from '~/layouts/Layout.astro';
-import { getHomePermalink } from '~/utils/permalinks';
+import Layout from '~/layouts/PageLayout.astro';
+import { getHomePermalink, getPermalink } from '~/utils/permalinks';
 
-const title = `Error 404`;
+// 静的な 404.html として出力する。Cloudflare Pages は 404.html が無いと
+// 未知のURLにトップページを 200 で返す（SPA扱い）ため、ソフト404になる。
+export const prerender = true;
+
+const metadata = {
+  title: 'ページが見つかりません',
+  robots: { index: false, follow: true },
+  showConsultBlock: false,
+};
 ---
 
-<Layout metadata={{ title }}>
-  <section class="flex items-center h-full p-16">
-    <div class="container flex flex-col items-center justify-center px-5 mx-auto my-8">
-      <div class="max-w-md text-center">
-        <h2 class="mb-8 font-bold text-9xl">
-          <span class="sr-only">Error</span>
-          <span class="text-primary">404</span>
-        </h2>
-        <p class="text-3xl font-semibold md:text-3xl">Sorry, we couldn't find this page.</p>
-        <p class="mt-4 mb-8 text-lg text-muted dark:text-slate-400">
-          But dont worry, you can find plenty of other things on our homepage.
-        </p>
-        <a rel="noopener noreferrer" href={getHomePermalink()} class="btn ml-4">Back to homepage</a>
+<Layout metadata={metadata}>
+  <section class="py-[72px] md:py-[96px]">
+    <div class="max-w-content mx-auto px-4 sm:px-6 text-center">
+      <p class="text-sm font-bold tracking-widest text-rose">404</p>
+      <h1 class="cm-heading mt-3 text-2xl md:text-3xl font-semibold text-plum">ページが見つかりません</h1>
+      <p class="mt-4 text-plum-soft leading-relaxed">
+        お探しのページは移動または削除された可能性があります。<br class="hidden sm:inline" />
+        URLをご確認いただくか、以下のページからお探しください。
+      </p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        <a href={getHomePermalink()} class="btn-primary">トップページへ</a>
+        <a href={getPermalink('/cases')} class="btn">在庫・取引事例をさがす</a>
+        <a href={getPermalink('/blog')} class="btn">ブログを読む</a>
       </div>
     </div>
   </section>
