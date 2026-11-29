@@ -12,19 +12,19 @@ const metadata = {
   title: '運営会社について',
 };
 
-const companyTable = [
-  { item: '社名', value: 'あるそら株式会社' },
+const companyTable: { item: string; value: string | string[]; href?: string }[] = [
+  { item: '社名', value: 'あるそら株式会社（ALSOLA Inc.）' },
   { item: '法人番号', value: '8040001139883' },
   { item: '所在地', value: '千葉県長生郡一宮町一宮9264-11' },
   { item: '設立', value: '2025年7月' },
   { item: '代表者', value: '代表取締役　志田 典道' },
   {
     item: '事業内容',
-    value:
-      '中古美容医療機器のAIマッチングプラットフォーム事業、中古トラックのAIマッチングプラットフォーム運営、新規事業開発支援など',
+    value: ['・海外企業の日本市場参入に伴う事業運営', '・日本国内の新規事業の立ち上げ', '・自社サービスの開発・運営'],
   },
   { item: '取引銀行', value: '房総信用組合 一宮支店' },
   { item: '顧問税理士', value: '千代田法務会計事務所' },
+  { item: '公式サイト', value: 'alsola.co.jp', href: 'https://alsola.co.jp/ja/' },
 ];
 ---
 
@@ -49,9 +49,9 @@ const companyTable = [
     <Fragment slot="title">運営会社について</Fragment>
 
     <Fragment slot="subtitle">
-      <a href="https://alsola.co.jp" target="_blank" rel="noopener" class="underline underline-offset-2">あるそら株式会社</a>は、中古トラックのAIマッチング「<a href="https://www.truckmatch.jp" target="_blank" rel="noopener" class="underline underline-offset-2">トラックマッチ</a>」、中古美容医療機器のAIマッチング「クリニックマッチ」を提供する中古取引の透明性と安全性を、AIによる網羅力で高める中古流通改革企業です。
+      <a href="https://alsola.co.jp/ja/" target="_blank" rel="noopener" class="underline underline-offset-2">あるそら株式会社</a>は、日本参入と国内の新規事業を、GMとして引き受ける会社です。
       <br />
-      その他にオンライン診療のプラットフォーム開発等、様々な新規事業に挑戦しています。
+      自社サービスとして、中古美容医療機器のAIマッチング「クリニックマッチ」や、中古トラックのAIマッチング「<a href="https://www.truckmatch.jp" target="_blank" rel="noopener" class="underline underline-offset-2">トラックマッチ</a>」も運営しています。
     </Fragment>
   </Hero>
 
@@ -74,10 +74,16 @@ const companyTable = [
           </tr>
         </thead>
         <tbody>
-          {companyTable.map(({ item, value }) => (
+          {companyTable.map(({ item, value, href }) => (
             <tr class="border-b border-line last:border-b-0">
               <td class="py-3 px-4 border-r border-line font-medium text-plum align-top">{item}</td>
-              <td class="py-3 px-4 text-plum-soft align-top">{value}</td>
+              <td class="py-3 px-4 text-plum-soft align-top">
+                {Array.isArray(value)
+                  ? value.map((line) => <span class="block">{line}</span>)
+                  : href
+                    ? <a href={href} target="_blank" rel="noopener" class="underline underline-offset-2">{value}</a>
+                    : value}
+              </td>
             </tr>
           ))}
         </tbody>

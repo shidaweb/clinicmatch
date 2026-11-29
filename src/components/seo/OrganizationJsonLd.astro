@@ -16,13 +16,19 @@ const orgJsonLd = {
   foundingDate: '2025-07',
   parentOrganization: {
     '@type': 'Organization',
+    '@id': 'https://alsola.co.jp/#org',
     name: 'あるそら株式会社',
-    alternateName: 'ALSOLA Inc.',
-    url: 'https://alsola.co.jp',
+    alternateName: ['ALSOLA Inc.', 'ALSOLA'],
+    url: 'https://alsola.co.jp/',
+    description: '日本参入と国内の新規事業を、GMとして引き受ける会社。',
+    identifier: { '@type': 'PropertyValue', propertyID: 'Corporate Number (Japan)', value: '8040001139883' },
   },
   founder: {
     '@type': 'Person',
-    name: '志田 典道',
+    '@id': 'https://alsola.co.jp/#nori',
+    name: '志田典道',
+    alternateName: 'Norimitsu Shida',
+    sameAs: ['https://www.linkedin.com/in/norimitsu-shida-98629b1a/'],
   },
   address: {
     '@type': 'PostalAddress',

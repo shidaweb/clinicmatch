@@ -69,7 +69,7 @@ export const footerData = {
     { text: 'プライバシーポリシー', href: '/privacy' },
   ],
   footNote: '© 2026 あるそら株式会社 all rights reserved.',
-  operator: { text: 'あるそら株式会社（ALSOLA Inc.）', href: 'https://alsola.co.jp' },
+  operator: { text: 'あるそら株式会社（ALSOLA Inc.）', href: 'https://alsola.co.jp/ja/' },
   sisterSites: [
   {
     "text": "ウレシニア Webサポート",
