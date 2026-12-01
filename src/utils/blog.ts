@@ -283,7 +283,17 @@ function sanityPostToPost(p: SanityPost): Post {
   };
 }
 
+const allowEmptyBlog = (): boolean => {
+  const fromProcess = typeof process !== 'undefined' ? process.env?.ALLOW_EMPTY_BLOG : undefined;
+  return (import.meta.env.ALLOW_EMPTY_BLOG ?? fromProcess) === '1';
+};
+
 const load = async function (): Promise<Array<Post>> {
+  // 本番ビルドで記事0件のまま出力すると全記事が404になるため、
+  // 取得失敗・0件はビルドを失敗させる（ALLOW_EMPTY_BLOG=1 のときだけ従来どおり [] を返す）。
+  const failOnEmpty = import.meta.env.PROD && !allowEmptyBlog();
+
+  let result: Array<Post>;
   try {
     const client = getSanityClient();
     const raw = (await client.fetch<SanityPost[]>(POSTS_GROQ)) || [];
@@ -317,11 +327,22 @@ const load = async function (): Promise<Array<Post>> {
       }))
     );
 
-    return withImages.sort((a, b) => b.publishDate.valueOf() - a.publishDate.valueOf());
+    result = withImages.sort((a, b) => b.publishDate.valueOf() - a.publishDate.valueOf());
   } catch (e) {
+    if (failOnEmpty) {
+      throw new Error('[blog] Failed to fetch posts from Sanity. Set ALLOW_EMPTY_BLOG=1 to build without posts.', {
+        cause: e,
+      });
+    }
     console.error('[blog] Failed to fetch posts from Sanity:', e);
     return [];
   }
+
+  if (failOnEmpty && result.length === 0) {
+    throw new Error('[blog] Sanity returned 0 posts. Set ALLOW_EMPTY_BLOG=1 to build without posts.');
+  }
+
+  return result;
 };
 
 let _posts: Array<Post>;
