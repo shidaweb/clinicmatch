@@ -1,0 +1,349 @@
+---
+import { getCollection } from 'astro:content';
+import Layout from '~/layouts/PageLayout.astro';
+import WidgetWrapper from '~/components/ui/WidgetWrapper.astro';
+import Button from '~/components/ui/Button.astro';
+import Breadcrumb from '~/components/seo/Breadcrumb.astro';
+import FAQPageJsonLd from '~/components/seo/FAQPageJsonLd.astro';
+import { getPermalink, getHomePermalink } from '~/utils/permalinks';
+import type { MetaData } from '~/types';
+
+export const prerender = true;
+
+// 「美容医療機器 中古 売買」「中古 美容医療機器 購入 注意点」「美容医療機器 売却 業者」「○○ 中古 相場」
+// を受けるハブページ。詳しい解説はブログ記事に任せ、ここでは要点とリンクをまとめる。
+
+const metadata: MetaData = {
+  title: '中古美容医療機器の売買ガイド｜購入の注意点・売却方法・相場の目安',
+  description:
+    '中古の美容医療機器を買うとき・売るときに確認したいことを1ページにまとめました。購入前のチェックポイント、売却方法（仲介・買取・オークション）の違い、成約事例から見る相場の目安、薬機法の注意点を解説します。',
+};
+
+const blog = (slug: string) => getPermalink(`blog/${slug}`);
+
+const buyPoints = [
+  {
+    title: '稼働状況（ショット数・使用回数）',
+    body: '本体とハンドピースそれぞれの累計ショット数を確認します。ハンドピースは消耗品なので、本体が新しくても交換費用がかかることがあります。',
+  },
+  {
+    title: '保守契約を引き継げるか',
+    body: 'メーカー保守が残っているか、中古で購入した後に再加入できるかはメーカーごとに違います。再加入に点検費用がかかる場合もあるので、購入前に確認します。',
+  },
+  {
+    title: '製造年とソフトウェア',
+    body: '製造年月はシリアルや銘板で確認できます。ソフトウェアのバージョンによって使える機能や保守の条件が変わる機種もあります。',
+  },
+  {
+    title: '正規品か、並行輸入品か',
+    body: '国内で承認を受けた正規品かどうかで、保守や修理を受けられるかが変わります。購入時の書類や銘板で確認します。',
+  },
+  {
+    title: '消耗品・部品が手に入るか',
+    body: 'チップ、冷却ガス、フィルターなどが継続して手に入るかを確認します。販売が終わった機種は、部品の入手が難しくなることがあります。',
+  },
+  {
+    title: '搬入・設置の条件',
+    body: '重量、搬入経路、200V電源の要否、設置スペースを事前に確認します。搬入費や電源工事費も予算に入れておきます。',
+  },
+];
+
+const sellChannels = [
+  {
+    name: '仲介（マッチング）',
+    pros: '買い手のクリニックと直接条件を合わせるので、買取より高い価格になりやすい。',
+    cons: '買い手が見つかるまで時間がかかることがある。',
+  },
+  {
+    name: '買取業者',
+    pros: '査定から入金までが早く、手間が少ない。',
+    cons: '業者の再販利益が差し引かれるため、価格は低めになりやすい。',
+  },
+  {
+    name: 'オークション・入札',
+    pros: '人気機種は競争で価格が上がることがある。',
+    cons: '落札価格が読みにくく、出品の手間や手数料がかかる。',
+  },
+  {
+    name: '個人間の売買',
+    pros: '中間マージンがかからない。',
+    cons: '薬機法の手続きや保守の引き継ぎ、代金のトラブルをすべて自分で対応する必要がある。',
+  },
+];
+
+const cases = (await getCollection('cases')).sort(
+  (a, b) => new Date(b.data.transactionDate).getTime() - new Date(a.data.transactionDate).getTime()
+);
+
+function formatYm(ym: string): string {
+  if (!ym || ym.length < 7) return ym;
+  return `${ym.slice(0, 4)}年${parseInt(ym.slice(5, 7), 10)}月`;
+}
+
+const readingGroups = [
+  {
+    title: '買う前に読む',
+    items: [
+      { slug: 'purchase-checklist', title: '失敗しない中古美容医療機器の購入チェックリスト' },
+      { slug: 'demo-inspection-guide', title: '中古機器のデモ・試運転で確認すべきこと' },
+      { slug: 'authenticity-verification', title: '中古美容医療機器の真贋確認｜偽物・並行輸入品の見分け方' },
+      { slug: 'maintenance-contracts', title: '医療機器の保守契約とは｜中古購入後のメーカー対応' },
+      { slug: 'no-maintenance-risks', title: 'メーカー保守が切れた機器は買っていい？' },
+      { slug: 'installation-guide', title: '中古医療機器の搬入・設置・電源・保管ガイド' },
+      { slug: 'trouble-cases', title: '中古機器購入後のトラブル事例と防ぎ方' },
+    ],
+  },
+  {
+    title: '売る前に読む',
+    items: [
+      { slug: 'sell-channels-comparison', title: '中古美容医療機器の売却チャネル比較｜仲介・買取・オークション' },
+      { slug: 'maximize-resale-value', title: '美容医療機器の査定額を上げる5つの準備' },
+      { slug: 'clinic-closing-equipment', title: '閉院・移転時の医療機器一括売却ガイド' },
+      { slug: 'lease-end-equipment', title: 'リース満了後の機器、売れる？売れない？' },
+      { slug: 'sell-gmp-timing', title: 'ジェントルマックスプロの売却タイミング' },
+    ],
+  },
+  {
+    title: '相場を知る',
+    items: [
+      { slug: 'gentle-max-pro-pricing', title: 'ジェントルマックスプロの中古相場｜年式・状態で変わる価格帯' },
+      { slug: 'pico-used-pitfalls', title: 'ピコ系機器の中古購入でよくある落とし穴（相場・状態・保守）' },
+      { slug: 'market-trends-2025', title: '美容医療機器の市場動向2026｜国内相場と海外需要' },
+      { slug: 'new-vs-used-hair-removal', title: '脱毛機は新品と中古どっちが得？｜5年間の総コスト比較' },
+    ],
+  },
+  {
+    title: '法律・リスク',
+    items: [
+      { slug: 'pharmaceutical-affairs-law', title: '中古美容医療機器の薬機法ガイド｜個人売買のリスク' },
+      { slug: 'peer-to-peer-risks', title: '美容医療機器の個人間売買はなぜ危険か' },
+    ],
+  },
+];
+
+const faqs = [
+  {
+    q: '中古の美容医療機器は、どこで売買するのがよいですか？',
+    a: '早く現金化したいなら買取業者、価格を重視するなら買い手と直接条件を合わせられる仲介が向いています。個人間の売買は、薬機法の手続きや保守の引き継ぎを自分で行う必要があるため、慣れていない場合はおすすめしません。',
+  },
+  {
+    q: '中古で購入するとき、いちばん注意すべき点は何ですか？',
+    a: 'ショット数などの稼働状況と、購入後にメーカー保守を受けられるかの2点です。保守に入れない機器は、故障したときの修理費が高くつくことがあります。',
+  },
+  {
+    q: '中古の相場はどうやって調べればよいですか？',
+    a: '同じ機種でも製造年、ショット数、保守の状況で価格が大きく変わります。このページの成約事例で価格帯の目安を確認し、具体的な条件がある場合は相談フォームから問い合わせてください。',
+  },
+  {
+    q: '医療機器を中古で売るのに許可は必要ですか？',
+    a: '医療機器を業として販売・貸与する事業者には、医薬品医療機器等法にもとづく販売業・貸与業の許可や届出と、中古品を販売するときの製造販売業者への通知（施行規則第170条）が求められます。取引の形によって必要な手続きが変わるため、売買の前に確認してください。',
+  },
+  {
+    q: 'クリニックマッチではどのように売買を進めますか？',
+    a: '売りたい・買いたいの登録を受けて、運営が双方のあいだに入り、条件のすり合わせから成約までを仲介します。やり取りは匿名で進み、条件が合意してから連絡先を開示します。',
+  },
+];
+---
+
+<Layout metadata={metadata}>
+  <FAQPageJsonLd faqs={faqs} />
+  <WidgetWrapper containerClass="max-w-4xl mx-auto" bg='<div class="absolute inset-0 bg-cream"></div>'>
+    <Breadcrumb
+      class="mb-6 text-sm"
+      items={[
+        { name: 'トップ', url: getHomePermalink() },
+        { name: '中古売買ガイド' },
+      ]}
+    />
+
+    <article>
+      <header class="mb-10">
+        <h1 class="cm-heading text-3xl md:text-4xl font-bold">中古美容医療機器の売買ガイド</h1>
+        <p class="mt-4 text-lg text-plum-soft leading-relaxed">
+          中古の美容医療機器を買うとき・売るときに確認したいことを、このページにまとめました。
+          詳しい解説は各記事で読めます。
+        </p>
+        <nav class="mt-6 cm-card p-5" aria-label="目次">
+          <p class="font-heading font-bold text-plum mb-2">目次</p>
+          <ol class="list-decimal pl-5 space-y-1 text-plum-soft">
+            <li><a href="#buy" class="hover:text-rose underline-offset-2 hover:underline">中古で買うときの注意点</a></li>
+            <li><a href="#sell" class="hover:text-rose underline-offset-2 hover:underline">売却方法の違いと選び方</a></li>
+            <li><a href="#price" class="hover:text-rose underline-offset-2 hover:underline">成約事例から見る中古相場の目安</a></li>
+            <li><a href="#law" class="hover:text-rose underline-offset-2 hover:underline">薬機法で気をつけること</a></li>
+            <li><a href="#reading" class="hover:text-rose underline-offset-2 hover:underline">目的別の読み物</a></li>
+            <li><a href="#faq" class="hover:text-rose underline-offset-2 hover:underline">よくある質問</a></li>
+          </ol>
+        </nav>
+      </header>
+
+      <section id="buy" class="mb-12 scroll-mt-24" aria-labelledby="buy-heading">
+        <h2 id="buy-heading" class="font-heading text-2xl font-bold text-plum mb-3">中古で買うときの注意点</h2>
+        <p class="text-plum-soft leading-relaxed mb-5">
+          中古の美容医療機器は新品より導入費を抑えられますが、購入後の保守や消耗品の費用まで含めて判断する必要があります。
+          購入前に、少なくとも次の6点を確認してください。
+        </p>
+        <ol class="grid gap-3 sm:grid-cols-2">
+          {
+            buyPoints.map((p, i) => (
+              <li class="p-4 rounded-xl bg-ivory border border-line">
+                <p class="font-heading font-bold text-plum">
+                  {i + 1}. {p.title}
+                </p>
+                <p class="mt-1 text-sm text-plum-soft leading-relaxed">{p.body}</p>
+              </li>
+            ))
+          }
+        </ol>
+        <p class="mt-4 text-sm">
+          <a href={blog('purchase-checklist')} class="text-rose hover:underline font-medium">
+            購入前から購入後までのチェックリストを詳しく見る →
+          </a>
+        </p>
+      </section>
+
+      <section id="sell" class="mb-12 scroll-mt-24" aria-labelledby="sell-heading">
+        <h2 id="sell-heading" class="font-heading text-2xl font-bold text-plum mb-3">売却方法の違いと選び方</h2>
+        <p class="text-plum-soft leading-relaxed mb-5">
+          美容医療機器を売る方法は、主に次の4つです。急いで現金化したいのか、できるだけ高く売りたいのかで向いている方法が変わります。
+        </p>
+        <div class="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+          <table class="w-full min-w-[560px] border-collapse cm-card overflow-hidden text-sm">
+            <thead>
+              <tr class="bg-cream text-left text-plum">
+                <th class="py-3 px-4 border-b border-line font-heading w-36">売却方法</th>
+                <th class="py-3 px-4 border-b border-line font-heading">よい点</th>
+                <th class="py-3 px-4 border-b border-line font-heading">気をつける点</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                sellChannels.map((c) => (
+                  <tr class="border-b border-line last:border-b-0 align-top">
+                    <td class="py-3 px-4 font-medium text-plum">{c.name}</td>
+                    <td class="py-3 px-4 text-plum-soft">{c.pros}</td>
+                    <td class="py-3 px-4 text-plum-soft">{c.cons}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-4 text-plum-soft leading-relaxed">
+          業者を選ぶときは、手数料の仕組み（買取価格に含まれるのか、成約額に対する手数料なのか）、保守の引き継ぎを手伝ってもらえるか、
+          薬機法の手続きに対応しているかを比べてください。
+        </p>
+        <p class="mt-3 text-sm">
+          <a href={blog('sell-channels-comparison')} class="text-rose hover:underline font-medium">
+            売却チャネルの比較を詳しく見る →
+          </a>
+        </p>
+      </section>
+
+      <section id="price" class="mb-12 scroll-mt-24" aria-labelledby="price-heading">
+        <h2 id="price-heading" class="font-heading text-2xl font-bold text-plum mb-3">成約事例から見る中古相場の目安</h2>
+        <p class="text-plum-soft leading-relaxed mb-5">
+          中古の価格は、同じ機種でも製造年、ショット数、保守の状況で大きく変わります。クリニックマッチで取引した事例の価格帯を目安として載せています。
+        </p>
+        <div class="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+          <table class="w-full min-w-[640px] border-collapse cm-card overflow-hidden text-sm">
+            <thead>
+              <tr class="bg-cream text-left text-plum">
+                <th class="py-3 px-4 border-b border-line font-heading">機種</th>
+                <th class="py-3 px-4 border-b border-line font-heading">製造</th>
+                <th class="py-3 px-4 border-b border-line font-heading">保守</th>
+                <th class="py-3 px-4 border-b border-line font-heading">価格帯</th>
+                <th class="py-3 px-4 border-b border-line font-heading">取引時期</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                cases.map((c) => (
+                  <tr class="border-b border-line last:border-b-0 align-top">
+                    <td class="py-3 px-4">
+                      <a href={getPermalink(`cases/${c.id.replace(/\.mdx?$/, '')}`)} class="font-medium text-plum hover:text-rose underline-offset-2 hover:underline">
+                        {c.data.model}
+                      </a>
+                      <span class="block text-xs text-plum-soft">{c.data.manufacturer}・{c.data.categoryLabel}</span>
+                    </td>
+                    <td class="py-3 px-4 text-plum-soft whitespace-nowrap">{formatYm(c.data.manufacturedDate)}</td>
+                    <td class="py-3 px-4 text-plum-soft">{c.data.maintenanceContract}</td>
+                    <td class="py-3 px-4 font-medium text-plum whitespace-nowrap">{c.data.priceRange}</td>
+                    <td class="py-3 px-4 text-plum-soft whitespace-nowrap">{formatYm(c.data.transactionDate)}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-3 text-xs text-plum-soft">
+          価格帯は個別の取引条件にもとづく目安で、同じ機種の価格を保証するものではありません。
+        </p>
+        <p class="mt-3 text-sm">
+          <a href="/cases?view=done" class="text-rose hover:underline font-medium">成約事例をすべて見る →</a>
+        </p>
+      </section>
+
+      <section id="law" class="mb-12 scroll-mt-24" aria-labelledby="law-heading">
+        <h2 id="law-heading" class="font-heading text-2xl font-bold text-plum mb-3">薬機法で気をつけること</h2>
+        <p class="text-plum-soft leading-relaxed">
+          医療機器の売買には医薬品医療機器等法（薬機法）の決まりがあります。医療機器を業として販売・貸与する事業者には、
+          機器の区分に応じた販売業・貸与業の許可や届出が必要です。また中古の医療機器を販売するときは、あらかじめ製造販売業者（メーカー）に通知することが定められています（施行規則第170条）。
+        </p>
+        <p class="mt-3 text-plum-soft leading-relaxed">
+          ネットの個人売買などでこうした手続きを踏まずに取引すると、購入後に保守を受けられない、法令違反を問われるといったリスクがあります。
+          なお、美容機器の中には医療機器に当たらないものもあるため、まず対象の機器が医療機器かどうかを確認してください。
+        </p>
+        <p class="mt-3 text-sm">
+          <a href={blog('pharmaceutical-affairs-law')} class="text-rose hover:underline font-medium">薬機法ガイドを詳しく見る →</a>
+        </p>
+      </section>
+
+      <section id="reading" class="mb-12 scroll-mt-24" aria-labelledby="reading-heading">
+        <h2 id="reading-heading" class="font-heading text-2xl font-bold text-plum mb-5">目的別の読み物</h2>
+        <div class="grid gap-6 sm:grid-cols-2">
+          {
+            readingGroups.map((g) => (
+              <div>
+                <h3 class="font-heading font-bold text-plum mb-2">{g.title}</h3>
+                <ul class="space-y-1.5 text-sm">
+                  {g.items.map((item) => (
+                    <li>
+                      <a href={blog(item.slug)} class="text-plum-soft hover:text-rose underline-offset-2 hover:underline">
+                        {item.title}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <section id="faq" class="mb-12 scroll-mt-24" aria-labelledby="faq-heading">
+        <h2 id="faq-heading" class="font-heading text-2xl font-bold text-plum mb-5">よくある質問</h2>
+        <dl class="space-y-5">
+          {
+            faqs.map((f) => (
+              <div class="cm-card p-5">
+                <dt class="font-heading font-bold text-plum">Q. {f.q}</dt>
+                <dd class="mt-2 text-plum-soft leading-relaxed">{f.a}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </section>
+
+      <section class="pt-8 border-t border-line" aria-labelledby="guide-cta-heading">
+        <h2 id="guide-cta-heading" class="font-heading text-xl font-bold text-plum mb-4">購入・売却を相談する</h2>
+        <p class="text-plum-soft mb-6">
+          機種や条件が決まっていなくても相談できます。運営が条件を整理し、相手のクリニックとのマッチングまで仲介します。
+        </p>
+        <div class="flex flex-wrap gap-4">
+          <Button href={getPermalink('contact/sell')} variant="primary" class="!rounded-full">機器を売りたい</Button>
+          <Button href={getPermalink('contact/buy')} variant="secondary" class="!rounded-full">機器を買いたい</Button>
+        </div>
+      </section>
+    </article>
+  </WidgetWrapper>
+</Layout>

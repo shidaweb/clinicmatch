@@ -29,6 +29,8 @@ export const POST_PERMALINK_PATTERN = trimSlash(APP_BLOG?.post?.permalink || `${
 
 /** */
 export const getCanonical = (path = ''): string | URL => {
+  // build.format: 'file' だと静的ページの Astro.url.pathname が /about.html になるため、拡張子を外す
+  path = path.replace(/(?:\/index)?\.html$/, '') || '/';
   const url = String(new URL(path, SITE.site));
   if (SITE.trailingSlash == false && path && url.endsWith('/')) {
     return url.slice(0, -1);

@@ -8,6 +8,7 @@ import Button from '~/components/ui/Button.astro';
 import Breadcrumb from '~/components/seo/Breadcrumb.astro';
 import { getPermalink, getHomePermalink } from '~/utils/permalinks';
 import type { MetaData } from '~/types';
+import { CATEGORY_READING } from '~/lib/category-reading';
 
 export const prerender = true;
 
@@ -40,6 +41,8 @@ const metadata: MetaData = {
   title: `${data.title}の中古売買`,
   description: data.description,
 };
+
+const readingLinks = CATEGORY_READING[categorySlug] ?? [];
 
 const FORM_BUY = getPermalink('contact/buy');
 const FORM_SELL = getPermalink('contact/sell');
@@ -86,7 +89,23 @@ const FORM_SELL = getPermalink('contact/sell');
         <p class="text-plum-soft mb-4 leading-relaxed">
           {data.title}の相場感・見極めポイントはブログでも整理しています。購入前の確認にご活用ください。
         </p>
-        <a href="/blog" class="text-rose hover:underline text-sm font-medium">ブログ一覧へ →</a>
+        {
+          readingLinks.length > 0 && (
+            <ul class="mb-4 space-y-1.5">
+              {readingLinks.map((link) => (
+                <li>
+                  <a href={getPermalink(`blog/${link.slug}`)} class="text-plum hover:text-rose underline-offset-2 hover:underline">
+                    {link.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+        <p class="flex flex-wrap gap-x-6 gap-y-1 text-sm font-medium">
+          <a href={getPermalink('guide')} class="text-rose hover:underline">中古売買ガイド（注意点・売却方法・相場） →</a>
+          <a href="/blog" class="text-rose hover:underline">ブログ一覧へ →</a>
+        </p>
       </section>
 
       <!-- 主な取扱機種 -->

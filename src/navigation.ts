@@ -38,6 +38,7 @@ export const footerData = {
         { text: '買いたいを出す', href: '/contact/buy' },
         { text: '出品・購入を相談する', href: '/contact' },
         { text: '成約事例', href: '/cases?view=done' },
+        { text: '中古売買ガイド', href: '/guide' },
       ],
     },
     {

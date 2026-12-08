@@ -26,6 +26,12 @@ const whenExternalScripts = (items: (() => AstroIntegration) | (() => AstroInteg
 export default defineConfig({
   site: 'https://clinicmatch.org',
   output: 'server',
+  // 静的ページを /about/index.html ではなく /about.html で出力する。
+  // ディレクトリ形式だと Cloudflare が /about → /about/ にリダイレクトし、
+  // canonical・sitemap（末尾スラッシュなし）と食い違うため。
+  build: {
+    format: 'file',
+  },
   adapter: cloudflare(),
 
   integrations: [
@@ -40,6 +46,8 @@ export default defineConfig({
         if (/^\/(admin|account|auth|api)(\/|$)/.test(pathname)) return false;
         if (/^\/tag\//.test(pathname)) return false;
         if (/\/thanks\/?$/.test(pathname)) return false;
+        // 別のページへリダイレクトするだけのURL
+        if (/^\/(market|consult)\/?$/.test(pathname)) return false;
         return true;
       },
       i18n: {
