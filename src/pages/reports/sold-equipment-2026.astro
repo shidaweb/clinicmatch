@@ -1,0 +1,331 @@
+---
+import Layout from '~/layouts/PageLayout.astro';
+import WidgetWrapper from '~/components/ui/WidgetWrapper.astro';
+import Button from '~/components/ui/Button.astro';
+import Breadcrumb from '~/components/seo/Breadcrumb.astro';
+import FAQPageJsonLd from '~/components/seo/FAQPageJsonLd.astro';
+import { getPermalink, getHomePermalink } from '~/utils/permalinks';
+import type { MetaData } from '~/types';
+
+export const prerender = true;
+
+// クリニックマッチで公開後に取り下げられた（＝売れた）売りたい投稿 12 件をまとめた記事。
+// 数字は 2026-12-08 時点の本番DB（listings.status = 'closed'）から。出品者名は出さない。
+// 価格は掲載価格。成約価格ではない。
+
+const PUBLISHED = '2026-12-08';
+const TITLE = 'クリニックマッチで売れた中古美容医療機器12台｜機種・価格・取引されやすい機器の傾向';
+
+const metadata: MetaData = {
+  title: TITLE,
+  description:
+    'クリニックマッチで実際に売れた中古の美容医療機器12台を、機種・製造年・掲載価格・掲載期間とあわせて紹介します。ジェントルマックスプロプラス、ピコウェイ、フォトフェイシャルM22、クールスカルプティングなど、どんな機器が取引されやすいかの傾向も整理しました。',
+};
+
+const STORAGE = 'https://whhduhaihhvjkvyarasj.supabase.co/storage/v1';
+
+type Photo = { src: string; alt: string; caption: string };
+
+const photo = {
+  gentlemax: {
+    src: '/images/equipment/gentlemax-pro-960.webp',
+    alt: 'ジェントルマックスプロ',
+    caption: '同シリーズ（ジェントルマックスプロ）の参考写真です。売れた個体の写真ではありません。',
+  },
+  picoway: {
+    src: '/images/equipment/picoway-960.webp',
+    alt: 'ピコウェイ',
+    caption: '同型機の参考写真です。売れた個体の写真ではありません。',
+  },
+  coolsculpting: {
+    src: `${STORAGE}/render/image/public/listing-images/media-v2/fa4f04eb-19a2-4407-b903-f97778a40220/d0856fe34843f23a8a8e48d15acaa83b4660ccd9e17d530449b1a88f9758467e.jpg?width=720&quality=75`,
+    alt: 'クールスカルプティング エリート',
+    caption: '出品時に掲載された実機の写真です。',
+  },
+  category: (slug: string, alt: string): Photo => ({
+    src: `/images/categories/${slug}-960.webp`,
+    alt,
+    caption: 'カテゴリのイメージ画像です。売れた個体の写真ではありません。',
+  }),
+};
+
+interface SoldItem {
+  model: string;
+  maker: string;
+  category: string;
+  categoryHref: string;
+  year: string;
+  price: number; // 円
+  listedDays: number;
+  note?: string;
+}
+
+const items: SoldItem[] = [
+  { model: 'ジェントルマックスプロプラス', maker: 'シネロンキャンデラ', category: '脱毛機', categoryHref: 'categories/hair-removal', year: '2025年', price: 11_000_000, listedDays: 87, note: 'ショット数 約13.9万' },
+  { model: 'ジェントルマックスプロプラス', maker: 'シネロンキャンデラ', category: '脱毛機', categoryHref: 'categories/hair-removal', year: '2025年', price: 11_000_000, listedDays: 87, note: 'ショット数 約3.5万' },
+  { model: 'ピコウェイ', maker: 'シネロンキャンデラ', category: 'ピコレーザー', categoryHref: 'categories/pico-laser', year: '2023年', price: 9_900_000, listedDays: 87 },
+  { model: 'フォトフェイシャル ステラM22', maker: 'ルミナス', category: 'IPL', categoryHref: 'categories/ipl', year: '2024年', price: 7_345_000, listedDays: 46, note: '新品ハンドピース付き' },
+  { model: 'クールスカルプティング エリート', maker: 'アッヴィ', category: '痩身・ボディ', categoryHref: 'categories/body', year: '2022年', price: 4_000_000, listedDays: 46, note: 'メーカー保証契約が2027年9月まで残存' },
+  { model: 'トライビームプレミアム', maker: 'ルミナス', category: 'YAGレーザー', categoryHref: 'categories/yag', year: '2024年', price: 3_910_000, listedDays: 87 },
+  { model: 'ビジア', maker: 'インテグラル', category: '肌診断機', categoryHref: 'categories/diagnostics', year: '2025年', price: 2_750_000, listedDays: 87 },
+  { model: 'メソナJ', maker: 'セレーネ', category: 'フェイシャル', categoryHref: 'categories/facial-care', year: '2025年', price: 2_750_000, listedDays: 87 },
+  { model: 'ハイドラフェイシャル シンデオ', maker: 'ハイドラフェイシャル', category: 'フェイシャル', categoryHref: 'categories/facial-care', year: '2025年', price: 2_240_000, listedDays: 87 },
+  { model: 'ビジア', maker: 'インテグラル', category: '肌診断機', categoryHref: 'categories/diagnostics', year: '不明', price: 2_200_000, listedDays: 87 },
+  { model: 'CO2レーザー', maker: 'エスエフ・エフ', category: 'CO2レーザー', categoryHref: 'categories/co2', year: '2023年', price: 1_700_000, listedDays: 87 },
+  { model: 'サイコリッチ', maker: 'セキムラ', category: 'その他', categoryHref: 'categories/others', year: '2025年', price: 495_000, listedDays: 87 },
+];
+
+const yen = (n: number) => `${(n / 10_000).toLocaleString('ja-JP')}万円`;
+const total = items.reduce((s, i) => s + i.price, 0);
+
+const highlights: Array<{ heading: string; item: string; photo: Photo; body: string[] }> = [
+  {
+    heading: 'ジェントルマックスプロプラス（2台・各1,100万円）',
+    item: 'ジェントルマックスプロプラス',
+    photo: photo.gentlemax,
+    body: [
+      '売れた12台のうち、掲載価格がもっとも高かったのがシネロンキャンデラのジェントルマックスプロプラスです。どちらも2025年製で、ショット数は約13.9万と約3.5万でした。',
+      '医療脱毛の定番機で、開業や増台で探しているクリニックが多い機種です。製造からの年数が浅く、ショット数がはっきりしている個体は、高い価格帯でも買い手がつきやすいといえます。',
+    ],
+  },
+  {
+    heading: 'ピコウェイ（990万円）',
+    item: 'ピコウェイ',
+    photo: photo.picoway,
+    body: [
+      '2023年製のピコウェイも、990万円の掲載価格で売れています。ピコレーザーは新品価格が高く、中古で導入コストを抑えたいクリニックからの需要が続いているカテゴリです。',
+    ],
+  },
+  {
+    heading: 'クールスカルプティング エリート（400万円）',
+    item: 'クールスカルプティング エリート',
+    photo: photo.coolsculpting,
+    body: [
+      '2022年製のクールスカルプティング エリートは、公開から約1か月半で売れました。出品時に、定期点検の最終実施日（2026年7月）と、メーカーの保証契約が2027年9月まで残っていることが書かれていました。',
+      '保守や点検の状況が分かる機器は、買い手が購入後の費用を見積もりやすく、検討が進みやすくなります。',
+    ],
+  },
+  {
+    heading: 'フォトフェイシャル ステラM22（734.5万円）',
+    item: 'フォトフェイシャル ステラM22',
+    photo: photo.category('ipl', 'IPL機器のイメージ'),
+    body: [
+      '2024年製のステラM22は、新品のハンドピースが付いた状態で出品され、こちらも約1か月半で売れています。IPLはハンドピースやフィルターの状態で価値が変わりやすいため、交換済みの部品がある点は買い手にとって分かりやすい安心材料です。',
+    ],
+  },
+];
+
+const trends = [
+  {
+    title: '製造から3年以内の機器が中心',
+    body: '製造年が分かる11台のうち10台が2023〜2025年製でした。年式が新しい機器は保守に入り直しやすく、部品も手に入りやすいため、買い手が判断しやすくなります。',
+  },
+  {
+    title: '有名メーカーのレーザー・IPLは高い価格帯でも売れる',
+    body: 'シネロンキャンデラとルミナスの機器（ジェントルマックスプロプラス、ピコウェイ、ステラM22、トライビームプレミアム）は、391万〜1,100万円の価格帯で売れました。',
+  },
+  {
+    title: '200万円台の肌診断機・フェイシャル機器も動いている',
+    body: 'ビジア（2台）、メソナJ、ハイドラフェイシャル シンデオなど、施術の幅を広げるための機器も売れています。高額なレーザーだけが中古で動いているわけではありません。',
+  },
+  {
+    title: '保守・付属品の情報がある機器は早く売れる',
+    body: '保証契約の残りや新品ハンドピースの有無を書いて出品した2台は、ほかの機器（約3か月）より短い約1か月半で売れました。',
+  },
+];
+
+const faqs = [
+  {
+    q: '中古の美容医療機器で、売れやすいのはどんな機器ですか？',
+    a: 'クリニックマッチで売れた12台では、製造から3年以内の機器と、シネロンキャンデラやルミナスなど有名メーカーのレーザー・IPLが中心でした。保守契約の残りや付属品の状態が分かる機器は、より短い期間で売れています。',
+  },
+  {
+    q: '売れた機器はいくらくらいでしたか？',
+    a: '掲載価格は49.5万円から1,100万円で、12台の合計は約5,929万円でした。もっとも高かったのはジェントルマックスプロプラス（2025年製）の1,100万円です。実際の成約額は個別の交渉で決まるため、掲載価格と異なる場合があります。',
+  },
+  {
+    q: '売れるまでどのくらいかかりましたか？',
+    a: '2026年7月に公開した10台は約3か月、10月に公開した2台は約1か月半で売れました。',
+  },
+];
+
+const articleJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: TITLE,
+  description: metadata.description,
+  datePublished: PUBLISHED,
+  dateModified: PUBLISHED,
+  author: { '@type': 'Organization', name: 'クリニックマッチ編集部' },
+  publisher: { '@type': 'Organization', name: 'あるそら株式会社', url: 'https://alsola.co.jp/ja/' },
+  mainEntityOfPage: 'https://clinicmatch.org/reports/sold-equipment-2026',
+};
+---
+
+<Layout metadata={metadata}>
+  <script type="application/ld+json" set:html={JSON.stringify(articleJsonLd)} />
+  <FAQPageJsonLd faqs={faqs} />
+  <WidgetWrapper containerClass="max-w-4xl mx-auto" bg='<div class="absolute inset-0 bg-cream"></div>'>
+    <Breadcrumb
+      class="mb-6 text-sm"
+      items={[
+        { name: 'トップ', url: getHomePermalink() },
+        { name: '中古売買ガイド', url: getPermalink('guide') },
+        { name: '売れた中古機器12台' },
+      ]}
+    />
+
+    <article>
+      <header class="mb-10">
+        <p class="text-sm text-plum-soft">
+          <time datetime={PUBLISHED}>2026年12月8日</time>・クリニックマッチ編集部
+        </p>
+        <h1 class="mt-2 cm-heading text-3xl md:text-4xl font-bold leading-tight">
+          クリニックマッチで売れた中古美容医療機器12台
+        </h1>
+        <p class="mt-2 font-heading text-lg text-plum">機種・価格・取引されやすい機器の傾向</p>
+        <p class="mt-6 text-plum-soft leading-relaxed">
+          クリニックマッチに掲載され、売れて掲載を終えた中古の美容医療機器は、2026年12月時点で12台あります。
+          この記事では、その12台の機種と掲載価格を紹介し、どんな機器が中古で取引されやすいのかを整理します。
+        </p>
+      </header>
+
+      <section class="mb-12" aria-labelledby="summary-heading">
+        <h2 id="summary-heading" class="font-heading text-2xl font-bold text-plum mb-4">要点</h2>
+        <ul class="space-y-2 text-plum-soft leading-relaxed list-disc pl-5">
+          <li>売れた12台の掲載価格は49.5万〜1,100万円、合計は約{Math.round(total / 10_000).toLocaleString('ja-JP')}万円でした。</li>
+          <li>もっとも高かったのはジェントルマックスプロプラス（2025年製）の1,100万円で、2台売れています。</li>
+          <li>製造から3年以内の機器と、有名メーカーのレーザー・IPLが中心です。</li>
+          <li>保守契約の残りや新品ハンドピースなど、状態が分かる情報を載せた機器は約1か月半で売れました。</li>
+        </ul>
+      </section>
+
+      <section class="mb-12" aria-labelledby="list-heading">
+        <h2 id="list-heading" class="font-heading text-2xl font-bold text-plum mb-4">売れた12台の一覧</h2>
+        <div class="overflow-x-auto -mx-4 px-4 md:mx-0 md:px-0">
+          <table class="w-full min-w-[640px] border-collapse cm-card overflow-hidden text-sm">
+            <thead>
+              <tr class="bg-cream text-left text-plum">
+                <th class="py-3 px-4 border-b border-line font-heading">機種</th>
+                <th class="py-3 px-4 border-b border-line font-heading">カテゴリ</th>
+                <th class="py-3 px-4 border-b border-line font-heading">製造年</th>
+                <th class="py-3 px-4 border-b border-line font-heading text-right">掲載価格</th>
+                <th class="py-3 px-4 border-b border-line font-heading text-right">掲載期間</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                items.map((i) => (
+                  <tr class="border-b border-line last:border-b-0 align-top">
+                    <td class="py-3 px-4">
+                      <span class="font-medium text-plum">{i.model}</span>
+                      <span class="block text-xs text-plum-soft">
+                        {i.maker}
+                        {i.note && `・${i.note}`}
+                      </span>
+                    </td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                      <a href={getPermalink(i.categoryHref)} class="text-plum-soft hover:text-rose underline-offset-2 hover:underline">
+                        {i.category}
+                      </a>
+                    </td>
+                    <td class="py-3 px-4 text-plum-soft whitespace-nowrap">{i.year}</td>
+                    <td class="py-3 px-4 font-medium text-plum whitespace-nowrap text-right">{yen(i.price)}</td>
+                    <td class="py-3 px-4 text-plum-soft whitespace-nowrap text-right">約{i.listedDays}日</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-3 text-xs text-plum-soft leading-relaxed">
+          掲載価格は出品時の希望価格です。実際の成約額は個別の交渉で決まるため、掲載価格と異なる場合があります。
+          掲載期間は公開日から掲載終了日までの日数です。
+        </p>
+      </section>
+
+      <section class="mb-12" aria-labelledby="highlights-heading">
+        <h2 id="highlights-heading" class="font-heading text-2xl font-bold text-plum mb-6">注目の機器</h2>
+        <div class="space-y-10">
+          {
+            highlights.map((h) => (
+              <div class="grid gap-5 md:grid-cols-[240px_1fr] items-start">
+                <figure class="m-0">
+                  <img
+                    src={h.photo.src}
+                    alt={h.photo.alt}
+                    loading="lazy"
+                    decoding="async"
+                    class="w-full aspect-[4/5] object-cover rounded-xl bg-ivory border border-line"
+                  />
+                  <figcaption class="mt-1.5 text-xs text-plum-soft leading-snug">{h.photo.caption}</figcaption>
+                </figure>
+                <div>
+                  <h3 class="font-heading text-xl font-bold text-plum mb-3">{h.heading}</h3>
+                  {h.body.map((p) => (
+                    <p class="text-plum-soft leading-relaxed mb-3">{p}</p>
+                  ))}
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+
+      <section class="mb-12" aria-labelledby="trends-heading">
+        <h2 id="trends-heading" class="font-heading text-2xl font-bold text-plum mb-4">取引されやすい中古機器の傾向</h2>
+        <ol class="grid gap-3 sm:grid-cols-2">
+          {
+            trends.map((t, idx) => (
+              <li class="p-4 rounded-xl bg-ivory border border-line">
+                <p class="font-heading font-bold text-plum">
+                  {idx + 1}. {t.title}
+                </p>
+                <p class="mt-1 text-sm text-plum-soft leading-relaxed">{t.body}</p>
+              </li>
+            ))
+          }
+        </ol>
+      </section>
+
+      <section class="mb-12" aria-labelledby="seller-heading">
+        <h2 id="seller-heading" class="font-heading text-2xl font-bold text-plum mb-4">売却を考えている方へ</h2>
+        <p class="text-plum-soft leading-relaxed">
+          今回の12台を見ると、早く売れた機器ほど、製造年、ショット数、保守契約の残り、付属品の状態がはっきり書かれていました。
+          売却を考えている場合は、まずこれらの情報と、機器全体・銘板・ハンドピースの写真をそろえておくと、買い手が検討しやすくなります。
+        </p>
+        <ul class="mt-4 space-y-1.5 text-sm">
+          <li><a href={getPermalink('blog/maximize-resale-value')} class="text-rose hover:underline font-medium">美容医療機器の査定額を上げる5つの準備 →</a></li>
+          <li><a href={getPermalink('blog/sell-channels-comparison')} class="text-rose hover:underline font-medium">中古美容医療機器の売却チャネル比較 →</a></li>
+          <li><a href={getPermalink('blog/gentle-max-pro-pricing')} class="text-rose hover:underline font-medium">ジェントルマックスプロの中古相場 →</a></li>
+          <li><a href={getPermalink('guide')} class="text-rose hover:underline font-medium">中古売買ガイド（購入の注意点・売却方法・相場） →</a></li>
+        </ul>
+      </section>
+
+      <section class="mb-12" aria-labelledby="faq-heading">
+        <h2 id="faq-heading" class="font-heading text-2xl font-bold text-plum mb-5">よくある質問</h2>
+        <dl class="space-y-5">
+          {
+            faqs.map((f) => (
+              <div class="cm-card p-5">
+                <dt class="font-heading font-bold text-plum">Q. {f.q}</dt>
+                <dd class="mt-2 text-plum-soft leading-relaxed">{f.a}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </section>
+
+      <section class="pt-8 border-t border-line" aria-labelledby="cta-heading">
+        <h2 id="cta-heading" class="font-heading text-xl font-bold text-plum mb-4">機器の売却・購入を相談する</h2>
+        <p class="text-plum-soft mb-6">
+          いま募集中の在庫も見られます。売りたい機器があれば、条件の整理から買い手とのマッチングまで運営が仲介します。
+        </p>
+        <div class="flex flex-wrap gap-4">
+          <Button href={getPermalink('contact/sell')} variant="primary" class="!rounded-full">機器を売りたい</Button>
+          <Button href="/cases?view=active" variant="secondary" class="!rounded-full">募集中の在庫を見る</Button>
+        </div>
+      </section>
+    </article>
+  </WidgetWrapper>
+</Layout>
