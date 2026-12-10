@@ -1,0 +1,43 @@
+---
+/** クリニック情報のタブ：一覧・エリア相場・案内 */
+const { current } = Astro.props as { current: 'list' | 'areas' | 'outreach' };
+const tabs = [
+  { key: 'list', href: '/admin/clinics', label: '一覧' },
+  { key: 'areas', href: '/admin/clinics/areas', label: 'エリア相場' },
+  { key: 'outreach', href: '/admin/outreach', label: '案内' },
+];
+---
+
+<nav class="cl-tabs" aria-label="クリニック情報">
+  {
+    tabs.map((t) => (
+      <a href={t.href} aria-current={t.key === current ? 'page' : undefined}>
+        {t.label}
+      </a>
+    ))
+  }
+</nav>
+
+<style>
+  .cl-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .cl-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+    background: var(--surface, #fff);
+  }
+  .cl-tabs a[aria-current] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+</style>

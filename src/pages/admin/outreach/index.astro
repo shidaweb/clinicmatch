@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import AdminLayout from '~/layouts/AdminLayout.astro';
+import ClinicTabs from '~/components/admin/ClinicTabs.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
 import { OUTREACH_CHANNELS, OUTREACH_KINDS, OUTREACH_STATUS } from '~/lib/prospects';
@@ -60,10 +61,7 @@ const editable = status === 'draft' || status === 'approved';
   metadata={{ title: '案内｜運営管理' }}
   maxWidth="6xl"
 >
-  <nav class="cl-tabs" aria-label="クリニックと案内">
-    <a href="/admin/clinics">クリニック情報</a>
-    <a href="/admin/outreach" aria-current="page">案内</a>
-  </nav>
+  <ClinicTabs current="outreach" />
 
   <nav class="ol-status" aria-label="状態で絞り込む">
     {
@@ -237,14 +235,12 @@ const editable = status === 'draft' || status === 'approved';
 </script>
 
 <style>
-  .cl-tabs,
   .ol-status {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 16px;
   }
-  .cl-tabs a,
   .ol-status a {
     padding: 6px 14px;
     border: 1px solid var(--line);
@@ -252,7 +248,6 @@ const editable = status === 'draft' || status === 'approved';
     font-size: 13px;
     background: var(--ivory);
   }
-  .cl-tabs a[aria-current],
   .ol-status a[aria-current] {
     background: var(--plum);
     border-color: var(--plum);

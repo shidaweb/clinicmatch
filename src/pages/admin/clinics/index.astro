@@ -1,10 +1,12 @@
 ---
 export const prerender = false;
 import AdminLayout from '~/layouts/AdminLayout.astro';
+import ClinicTabs from '~/components/admin/ClinicTabs.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
 import { MARKET_CATEGORIES, categoryName } from '~/lib/categories';
 import { PROSPECT_STATUS, CRAWL_STATUS, contactMeans } from '~/lib/prospects';
+import { stdItem } from '~/lib/areaStats';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
@@ -15,6 +17,9 @@ const q = (params.get('q') ?? '').trim().slice(0, 60);
 const pref = (params.get('pref') ?? '').trim();
 const category = (params.get('category') ?? '').trim();
 const model = (params.get('model') ?? '').trim().slice(0, 60);
+// エリア相場から来たとき：代表メニュー（std_item）の料金がある院と、市区町村で絞る
+const item = stdItem((params.get('item') ?? '').trim())?.code ?? '';
+const city = (params.get('city') ?? '').trim().slice(0, 40);
 const all = params.get('all') === '1';
 const CONTACTS: Record<string, string> = { post: '郵送', email: 'メール', form: 'フォーム' };
 const contact = (params.get('contact') ?? '').trim();
@@ -48,7 +53,9 @@ let total = 0;
   const columns = [
     // contact_form_url（migration 0025）が未適用でも読めるように全列を取る
     '*',
-    category ? 'prospect_menus!inner(category_slug)' : '',
+    category || item
+      ? `prospect_menus!inner(${[category && 'category_slug', item && 'std_item'].filter(Boolean).join(', ')})`
+      : '',
     model ? 'prospect_devices!inner(model)' : '',
   ]
     .filter(Boolean)
@@ -64,7 +71,10 @@ let total = 0;
   if (pref) query = query.eq('prefecture', pref);
   const safe = (v: string) => v.replace(/[,()%"\\]/g, '');
   if (q) query = query.or(`name.ilike.%${safe(q)}%,corp_name.ilike.%${safe(q)}%`);
-  if (category) query = query.eq('prospect_menus.category_slug', category).is('prospect_menus.removed_at', null);
+  if (category || item) query = query.is('prospect_menus.removed_at', null);
+  if (category) query = query.eq('prospect_menus.category_slug', category);
+  if (item) query = query.eq('prospect_menus.std_item', item).gt('prospect_menus.std_price', 0);
+  if (city) query = query.eq('city', city);
   if (model) query = query.ilike('prospect_devices.model', `%${safe(model)}%`);
   if (contact === 'post') query = query.not('address', 'is', null);
   if (contact === 'email') query = query.not('public_email', 'is', null);
@@ -74,7 +84,9 @@ let total = 0;
     loadError =
       contact === 'form'
         ? 'フォームで絞り込めませんでした。migration 0025（問い合わせフォームの列）が適用されているか確認してください。'
-        : LOAD_ERROR;
+        : item
+          ? '代表メニューで絞り込めませんでした。migration 0026（代表メニューの列）が適用されているか確認してください。'
+          : LOAD_ERROR;
   rows = (data ?? []) as unknown as Row[];
   total = count ?? 0;
 }
@@ -111,10 +123,7 @@ const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
   metadata={{ title: 'クリニック情報｜運営管理' }}
   maxWidth="6xl"
 >
-  <nav class="cl-tabs" aria-label="クリニックと案内">
-    <a href="/admin/clinics" aria-current="page">クリニック情報</a>
-    <a href="/admin/outreach">案内</a>
-  </nav>
+  <ClinicTabs current="list" />
 
   <form class="cl-filter" method="get">
     <input type="search" name="q" value={q} placeholder="院名・法人名" aria-label="院名・法人名" />
@@ -149,6 +158,8 @@ const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
         ))
       }
     </select>
+    {item && <input type="hidden" name="item" value={item} />}
+    {city && <input type="hidden" name="city" value={city} />}
     <label class="cl-all"><input type="checkbox" name="all" value="1" checked={all} /> 美容以外も表示</label>
     <button type="submit" class="cm-btn-secondary text-sm">絞り込む</button>
   </form>
@@ -157,6 +168,15 @@ const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
     loadError && (
       <p role="alert" class="crm-warning mb-4">
         {loadError}
+      </p>
+    )
+  }
+  {
+    (item || city) && (
+      <p class="cl-scope">
+        {city && <span>{city}</span>}
+        {item && <span>「{stdItem(item)?.label}」の料金が分かる院</span>}
+        <a href={`/admin/clinics${pref ? `?pref=${encodeURIComponent(pref)}` : ''}`}>この条件を外す</a>
       </p>
     )
   }
@@ -211,23 +231,6 @@ const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
 </AdminLayout>
 
 <style>
-  .cl-tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 16px;
-  }
-  .cl-tabs a {
-    padding: 6px 14px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    font-size: 13px;
-    background: var(--ivory);
-  }
-  .cl-tabs a[aria-current] {
-    background: var(--plum);
-    border-color: var(--plum);
-    color: #fff;
-  }
   .cl-filter {
     display: flex;
     flex-wrap: wrap;
@@ -246,6 +249,23 @@ const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
   .cl-all {
     font-size: 13px;
     color: var(--plum-soft);
+  }
+  .cl-scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .cl-scope span {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--mist);
+  }
+  .cl-scope a {
+    color: var(--ink-soft);
+    text-decoration: underline;
   }
   .cl-count {
     font-size: 13px;

@@ -1,0 +1,46 @@
+---
+export const prerender = false;
+import AdminLayout from '~/layouts/AdminLayout.astro';
+import ClinicTabs from '~/components/admin/ClinicTabs.astro';
+import AreaView from '~/components/admin/AreaView.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { STD_ITEMS, stdItem, PREFECTURES, type AreaRow } from '~/lib/areaStats';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+const admin = createSupabaseAdminClient(Astro.locals as never);
+
+const params = Astro.url.searchParams;
+const item = stdItem((params.get('item') ?? '').trim())?.code ?? STD_ITEMS[0].code;
+const pref = PREFECTURES.includes(params.get('pref') ?? '') ? (params.get('pref') as string) : '';
+const city = pref ? (params.get('city') ?? '').trim().slice(0, 40) : '';
+
+let error = '';
+let prefRows: AreaRow[] = [];
+let cityRows: AreaRow[] = [];
+const [prefRes, cityRes] = await Promise.all([
+  admin.rpc('menu_area_stats', { p_item: item, p_pref: null }),
+  pref ? admin.rpc('menu_area_stats', { p_item: item, p_pref: pref }) : Promise.resolve({ data: [], error: null }),
+]);
+if (prefRes.error || cityRes.error) {
+  error =
+    'エリア相場を読めませんでした。migration 0026（代表メニューと集計の関数）が適用されているか確認してください。';
+} else {
+  prefRows = (prefRes.data ?? []) as AreaRow[];
+  cityRows = (cityRes.data ?? []) as AreaRow[];
+  if (!prefRows.some((r) => r.n > 0))
+    error =
+      'このメニューの料金はまだ集計できていません。メニューのタグ付け（scripts/clinic-db/tag-menus.mjs）を流すと表示されます。';
+}
+---
+
+<AdminLayout
+  title="エリア相場"
+  subtitle="同じ条件の施術（代表メニュー）の1回の料金を、都道府県・市区町村ごとの中央値でくらべます。"
+  metadata={{ title: 'エリア相場｜運営管理' }}
+  maxWidth="6xl"
+>
+  <ClinicTabs current="areas" />
+  <AreaView item={item} pref={pref} city={city} prefRows={prefRows} cityRows={cityRows} error={error} />
+</AdminLayout>

@@ -1,0 +1,602 @@
+---
+/**
+ * エリア相場の表示。データの取得はページ側（menu_area_stats() の結果を受け取る）。
+ * クライアントJSなしで動くよう、操作はすべて GET のリンクとフォーム（?item=&pref=&city=）。
+ */
+import {
+  STD_ITEMS,
+  stdItem,
+  PREFECTURES,
+  TILE_POS,
+  tileLabel,
+  tileColor,
+  SCALE,
+  NO_DATA,
+  MIN_N,
+  yen,
+  diffText,
+  type AreaRow,
+} from '~/lib/areaStats';
+
+type Props = {
+  item: string;
+  pref: string;
+  city: string;
+  prefRows: AreaRow[];
+  cityRows: AreaRow[];
+  error?: string;
+  /** フォームとリンクの行き先（ふだんはこのページ） */
+  base?: string;
+};
+const { item, pref, city, prefRows, cityRows, error, base = '/admin/clinics/areas' } = Astro.props as Props;
+
+const BASE = base;
+const href = (p: { pref?: string; city?: string }) => {
+  const u = new URLSearchParams({ item });
+  if (p.pref) u.set('pref', p.pref);
+  if (p.city) u.set('city', p.city);
+  return `${BASE}?${u}`;
+};
+
+const nat = prefRows[0];
+const national = {
+  n: nat?.national_n ?? 0,
+  median: nat?.national_median ?? null,
+  p25: nat?.national_p25 ?? null,
+  p75: nat?.national_p75 ?? null,
+};
+const byPref = new Map(prefRows.map((r) => [r.area, r]));
+const prefRow = pref ? byPref.get(pref) : undefined;
+const cityRow = city ? cityRows.find((r) => r.area === city) : undefined;
+
+// 右の欄に出す対象（市区町村 → 都道府県 → 全国）
+const focus = cityRow
+  ? { name: city, clinics: cityRow.clinics, n: cityRow.n, median: cityRow.median, p25: cityRow.p25, p75: cityRow.p75 }
+  : prefRow
+    ? { name: pref, clinics: prefRow.clinics, n: prefRow.n, median: prefRow.median, p25: prefRow.p25, p75: prefRow.p75 }
+    : {
+        name: '全国',
+        clinics: prefRows.reduce((a, r) => a + r.clinics, 0),
+        n: national.n,
+        median: national.median,
+        p25: national.p25,
+        p75: national.p75,
+      };
+const isNational = !prefRow && !cityRow;
+const few = !isNational && focus.n > 0 && focus.n < MIN_N;
+
+const listHref = (() => {
+  const u = new URLSearchParams({ item });
+  if (pref) u.set('pref', pref);
+  if (cityRow) u.set('city', city);
+  return `/admin/clinics?${u}`;
+})();
+
+const ranking = prefRows.filter((r) => r.n >= MIN_N && r.median).sort((a, b) => (b.median ?? 0) - (a.median ?? 0));
+const maxMedian = Math.max(1, ...ranking.map((r) => r.median ?? 0), national.median ?? 0);
+const pct = (v: number | null) => `${(((v ?? 0) / maxMedian) * 100).toFixed(1)}%`;
+
+const label = stdItem(item)?.label ?? item;
+---
+
+<div class="ar">
+  <form class="ar-chips" method="get" action={BASE} aria-label="代表メニュー">
+    {pref && <input type="hidden" name="pref" value={pref} />}
+    {
+      STD_ITEMS.map((i) => (
+        <button type="submit" name="item" value={i.code} aria-pressed={i.code === item ? 'true' : 'false'}>
+          {i.short}
+        </button>
+      ))
+    }
+  </form>
+
+  {
+    error ? (
+      <p role="alert" class="crm-warning">
+        {error}
+      </p>
+    ) : (
+      <>
+        <div class="ar-top">
+          <section class="ar-card ar-mapcard" aria-labelledby="ar-map-h">
+            <h2 id="ar-map-h" class="ar-h">
+              都道府県ごとの中央値<span>「{label}」</span>
+            </h2>
+            <form class="ar-map" method="get" action={BASE}>
+              <input type="hidden" name="item" value={item} />
+              {PREFECTURES.map((p) => {
+                const r = byPref.get(p);
+                const n = r?.n ?? 0;
+                const c = n ? tileColor(r?.median ?? null, national.median) : NO_DATA;
+                const [row, col] = TILE_POS[p];
+                const selected = p === pref;
+                const aria = n
+                  ? `${p} 中央値 ${yen(r?.median)}（${n}院${n < MIN_N ? '・参考値' : ''}）`
+                  : `${p} データなし`;
+                return (
+                  <button
+                    type="submit"
+                    name="pref"
+                    value={selected ? '' : p}
+                    class:list={['ar-tile', { 'is-few': n > 0 && n < MIN_N, 'is-sel': selected }]}
+                    style={`grid-row:${row + 1};grid-column:${col + 1};--bg:${c.bg};--fg:${c.fg}`}
+                    aria-label={aria}
+                    aria-pressed={selected ? 'true' : 'false'}
+                    title={aria}
+                  >
+                    <span>{tileLabel(p)}</span>
+                  </button>
+                );
+              })}
+            </form>
+            <ul class="ar-legend" aria-label="色の見方（全国の中央値とくらべて）">
+              {SCALE.map((s) => (
+                <li>
+                  <i style={`--bg:${s.bg}`} />
+                  {s.label}
+                </li>
+              ))}
+              <li>
+                <i class="is-few" style="--bg:#E3E8E6" />
+                {MIN_N}院未満（参考値）
+              </li>
+              <li>
+                <i style={`--bg:${NO_DATA.bg}`} />
+                データなし
+              </li>
+            </ul>
+          </section>
+
+          <section class="ar-card ar-focus" aria-live="polite">
+            <nav class="ar-crumb" aria-label="エリア">
+              <a href={href({})} aria-current={isNational ? 'page' : undefined}>
+                全国
+              </a>
+              {pref && (
+                <>
+                  <span aria-hidden="true">›</span>
+                  <a href={href({ pref })} aria-current={prefRow && !cityRow ? 'page' : undefined}>
+                    {pref}
+                  </a>
+                </>
+              )}
+              {cityRow && (
+                <>
+                  <span aria-hidden="true">›</span>
+                  <span aria-current="page">{city}</span>
+                </>
+              )}
+            </nav>
+            <p class="ar-item">{label}</p>
+            <p class="ar-big num">{focus.n ? yen(focus.median) : '—'}</p>
+            <p class="ar-sub">
+              中央値
+              {!isNational && focus.n > 0 && <strong>{diffText(focus.median, national.median)}</strong>}
+            </p>
+            {few && <p class="ar-note">料金の分かる院が{MIN_N}院未満なので参考値です。</p>}
+            <dl class="ar-dl">
+              <div>
+                <dt>美容クリニック</dt>
+                <dd class="num">{focus.clinics.toLocaleString('ja-JP')}院</dd>
+              </div>
+              <div>
+                <dt>料金が分かる院</dt>
+                <dd class="num">{focus.n.toLocaleString('ja-JP')}院</dd>
+              </div>
+              {!isNational && focus.n >= MIN_N && (
+                <div>
+                  <dt>このエリアの中ほど半分</dt>
+                  <dd class="num">
+                    {yen(focus.p25)}〜{yen(focus.p75)}
+                  </dd>
+                </div>
+              )}
+              <div>
+                <dt>全国の中央値</dt>
+                <dd class="num">{yen(national.median)}</dd>
+              </div>
+              <div>
+                <dt>全国の中ほど半分</dt>
+                <dd class="num">
+                  {yen(national.p25)}〜{yen(national.p75)}
+                </dd>
+              </div>
+            </dl>
+            <a class="cm-btn-primary ar-cta" href={listHref}>
+              この条件の院を一覧で見る
+            </a>
+            <p class="ar-foot">1院につき、いちばん安い1回の料金を1つ数えています。</p>
+          </section>
+        </div>
+
+        {pref && (
+          <section class="ar-card" aria-labelledby="ar-city-h">
+            <h2 id="ar-city-h" class="ar-h">
+              {pref}の市区町村
+            </h2>
+            {cityRows.length ? (
+              <div class="ar-tablewrap">
+                <table class="ar-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">市区町村</th>
+                      <th scope="col">美容クリニック</th>
+                      <th scope="col">料金が分かる院</th>
+                      <th scope="col">中央値</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {cityRows.map((r) => (
+                      <tr aria-current={r.area === city ? 'true' : undefined}>
+                        <th scope="row">
+                          <a href={href({ pref, city: r.area })}>{r.area}</a>
+                        </th>
+                        <td class="num">{r.clinics}</td>
+                        <td class="num">{r.n}</td>
+                        <td class="num">
+                          {r.n >= MIN_N ? (
+                            <>
+                              {yen(r.median)}
+                              <small>{diffText(r.median, national.median)}</small>
+                            </>
+                          ) : (
+                            <span class="ar-muted">{r.n ? `${MIN_N}院未満` : '—'}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p class="ar-muted">この都道府県のデータはまだありません。</p>
+            )}
+          </section>
+        )}
+
+        <section class="ar-card" aria-labelledby="ar-rank-h">
+          <h2 id="ar-rank-h" class="ar-h">
+            都道府県ランキング<span>料金が分かる院が{MIN_N}院以上のところ・高い順</span>
+          </h2>
+          {ranking.length ? (
+            <ol class="ar-rank" style={`--nat:${pct(national.median)}`}>
+              {ranking.map((r) => (
+                <li class:list={{ 'is-sel': r.area === pref }}>
+                  <a href={href({ pref: r.area })}>
+                    <span class="ar-rank-name">{r.area}</span>
+                    <span class="ar-rank-bar">
+                      <span style={`width:${pct(r.median)};background:${tileColor(r.median, national.median).bg}`} />
+                    </span>
+                    <span class="ar-rank-val num">
+                      {yen(r.median)}
+                      <small>{r.n}院</small>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p class="ar-muted">{MIN_N}院以上の料金が分かる都道府県はまだありません。</p>
+          )}
+          {ranking.length > 0 && <p class="ar-foot">縦の線は全国の中央値（{yen(national.median)}）。</p>}
+        </section>
+      </>
+    )
+  }
+</div>
+
+<style>
+  .ar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .ar-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ar-chips button {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .ar-chips button[aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  .ar-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 16px;
+    align-items: start;
+  }
+  .ar-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .ar-h {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+  .ar-h span {
+    margin-left: 8px;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+
+  /* タイル地図 */
+  .ar-map {
+    display: grid;
+    grid-template-columns: repeat(13, minmax(0, 42px));
+    grid-auto-rows: auto;
+    gap: 4px;
+    justify-content: center;
+  }
+  .ar-tile {
+    aspect-ratio: 1;
+    min-width: 0;
+    border: 0;
+    border-radius: 6px;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .ar-tile:hover {
+    filter: brightness(0.94);
+  }
+  /* 件数が少ない（参考値）：色の斜線。文字は白地に載せて読めるようにする */
+  .ar-tile.is-few,
+  .ar-legend i.is-few {
+    background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgb(255 255 255 / 0.7) 3px 7px);
+  }
+  .ar-tile.is-few span {
+    padding: 1px 2px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 0.88);
+    color: var(--ink);
+  }
+  .ar-tile.is-sel {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .ar-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .ar-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .ar-legend i {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    background-color: var(--bg);
+  }
+
+  /* 右の欄 */
+  .ar-crumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .ar-crumb a {
+    text-decoration: underline;
+  }
+  .ar-crumb [aria-current] {
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .ar-item {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .ar-big {
+    font-family: var(--font-num), var(--aw-font-sans);
+    font-size: 40px;
+    font-weight: 700;
+    line-height: 1.15;
+    margin-top: 4px;
+  }
+  .ar-sub {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .ar-sub strong {
+    margin-left: 8px;
+    color: var(--ink);
+  }
+  .ar-note {
+    margin-top: 8px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--amber-bg);
+    color: var(--amber-ink);
+    font-size: 12px;
+  }
+  .ar-dl {
+    margin: 16px 0;
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .ar-dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+  }
+  .ar-dl dt {
+    color: var(--ink-soft);
+  }
+  .ar-cta {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+  .ar-foot {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--ink-mute);
+  }
+  .ar-muted {
+    color: var(--ink-mute);
+    font-size: 12px;
+  }
+
+  /* 市区町村の表 */
+  .ar-tablewrap {
+    overflow-x: auto;
+  }
+  .ar-table {
+    width: 100%;
+    font-size: 13px;
+    border-collapse: collapse;
+  }
+  .ar-table th,
+  .ar-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+    text-align: right;
+    white-space: nowrap;
+  }
+  .ar-table th:first-child {
+    text-align: left;
+  }
+  .ar-table thead th {
+    font-weight: 400;
+    color: var(--ink-soft);
+    font-size: 12px;
+  }
+  .ar-table tbody th a {
+    text-decoration: underline;
+  }
+  .ar-table tr[aria-current] {
+    background: var(--mist);
+  }
+  .ar-table small {
+    display: block;
+    color: var(--ink-mute);
+    font-size: 11px;
+  }
+
+  /* ランキング */
+  .ar-rank {
+    display: grid;
+    gap: 2px;
+  }
+  .ar-rank a {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) 120px;
+    gap: 12px;
+    align-items: center;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .ar-rank a:hover,
+  .ar-rank li.is-sel a {
+    background: var(--mist);
+  }
+  .ar-rank-bar {
+    position: relative;
+    height: 14px;
+  }
+  .ar-rank-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+  }
+  .ar-rank-bar::after {
+    content: '';
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    left: var(--nat);
+    border-left: 2px solid var(--ink);
+  }
+  .ar-rank-val {
+    text-align: right;
+  }
+  .ar-rank-val small {
+    margin-left: 6px;
+    color: var(--ink-mute);
+    font-size: 11px;
+  }
+
+  @media (max-width: 1023px) {
+    .ar-top {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 639px) {
+    .ar-card {
+      padding: 14px;
+    }
+    .ar-map {
+      gap: 2px;
+    }
+    .ar-tile {
+      font-size: 8px;
+      border-radius: 4px;
+    }
+    .ar-big {
+      font-size: 34px;
+    }
+    .ar-rank a {
+      grid-template-columns: 56px minmax(0, 1fr) 92px;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .ar-rank-val small {
+      display: none;
+    }
+    /* 代表メニューは横にスクロール */
+    .ar-chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin: 0 -16px;
+      padding: 0 16px 4px;
+    }
+    .ar-chips button {
+      flex: none;
+    }
+    /* 市区町村の表：美容クリニック数と全国比は省く */
+    .ar-table th:nth-child(2),
+    .ar-table td:nth-child(2),
+    .ar-table small {
+      display: none;
+    }
+    .ar-table th,
+    .ar-table td {
+      padding: 8px 6px;
+    }
+  }
+</style>
