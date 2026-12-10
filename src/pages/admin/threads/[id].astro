@@ -22,7 +22,7 @@ const { data: messages } = await admin
   .from('messages')
   .select('id, thread_id, sender_type, sender_user_id, body, visible_to, created_at')
   .eq('thread_id', id)
-  .order('created_at', { ascending: true });
+  .order('created_at', { ascending: false });
 
 const threadTitle = `${thread.kind === 'qa' ? 'Q&A' : '仲介'}スレッド`;
 const { data: consent } = await admin

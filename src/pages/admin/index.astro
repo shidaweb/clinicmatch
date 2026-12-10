@@ -88,7 +88,7 @@ for (const o of orgsRes.data ?? []) {
 for (const i of invoicesRes.data ?? []) {
   todos.push({ kind: 'contract', label: '入金の確認', title: `請求額 ${i.amount.toLocaleString('ja-JP')}円`, detail: '仲介手数料の請求書を送付済み', since: i.issued_at, href: '/admin/deals' });
 }
-todos.sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
+todos.sort((a, b) => new Date(b.since).getTime() - new Date(a.since).getTime());
 
 const FILTERS = [
   { key: '', label: 'すべて' },
@@ -101,7 +101,7 @@ const shown = filter ? todos.filter((t) => t.kind === filter) : todos;
 const count = (key: string) => (key ? todos.filter((t) => t.kind === key).length : todos.length);
 ---
 
-<AdminLayout title="やること" subtitle="運営が返事・確認をすべきものだけを、待たせている時間の長い順に並べています。" metadata={{ title: '運営管理' }} maxWidth="5xl">
+<AdminLayout title="やること" subtitle="運営が返事・確認をすべきものだけを、新しい順に並べています。" metadata={{ title: '運営管理' }} maxWidth="5xl">
   {
     issues.length > 0 && (
       <p role="alert" class="crm-warning mb-4">一部の情報を取得できませんでした。件数が足りない可能性があります。</p>
