@@ -1,0 +1,378 @@
+---
+export const prerender = false;
+import AdminLayout from '~/layouts/AdminLayout.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { categoryName } from '~/lib/categories';
+import {
+  CONFIDENCE,
+  CRAWL_STATUS,
+  OUTREACH_KINDS,
+  OUTREACH_STATUS,
+  OUTREACH_CHANNELS,
+  PROSPECT_STATUS,
+  postalLabel,
+} from '~/lib/prospects';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/admin/clinics');
+const admin = createSupabaseAdminClient(Astro.locals as never);
+
+const { data: clinic } = await admin.from('prospects').select('*').eq('id', id).maybeSingle();
+if (!clinic) return Astro.redirect('/admin/clinics');
+
+const [menusRes, devicesRes, signalsRes, outreachRes, suppressionRes] = await Promise.all([
+  admin.from('prospect_menus').select('*').eq('prospect_id', id).order('category_slug').order('name'),
+  admin.from('prospect_devices').select('*').eq('prospect_id', id).order('category_slug'),
+  admin.from('prospect_signals').select('*').eq('prospect_id', id).order('detected_at', { ascending: false }).limit(20),
+  admin
+    .from('outreach_log')
+    .select('id, kind, channel, subject, status, created_at, sent_at')
+    .eq('prospect_id', id)
+    .order('created_at', { ascending: false }),
+  admin.from('suppression_list').select('id, reason, created_at').eq('prospect_id', id),
+]);
+const menus = (menusRes.data ?? []).filter((m) => !m.removed_at);
+const removedMenus = (menusRes.data ?? []).filter((m) => m.removed_at);
+const groups = new Map<string, typeof menus>();
+for (const m of menus) {
+  const key = m.category_slug ?? '';
+  groups.set(key, [...(groups.get(key) ?? []), m]);
+}
+const suppressed = (suppressionRes.data ?? []).length > 0;
+const day = (iso: string | null | undefined) =>
+  iso
+    ? new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+      }).format(new Date(iso))
+    : '—';
+const SIGNAL_LABELS: Record<string, string> = {
+  opened: '開業',
+  closed: '閉院',
+  moved: '移転',
+  closing_notice: '閉院のお知らせ',
+  menu_added: 'メニュー追加',
+  menu_removed: 'メニュー終了',
+  device_added: '機器追加',
+  device_removed: '機器終了',
+  other: 'その他',
+};
+---
+
+<AdminLayout title={clinic.name} metadata={{ title: `${clinic.name}｜クリニック` }} maxWidth="6xl">
+  <a href="/admin/clinics" class="cm-link text-sm">← クリニック</a>
+
+  <div class="cd-grid">
+    <section class="cd-card">
+      <h2>基本情報</h2>
+      <dl>
+        <dt>住所</dt><dd>{postalLabel(clinic) || '—'}</dd>
+        <dt>電話</dt><dd>{clinic.phone ?? '—'}</dd>
+        <dt>開設者</dt><dd>{clinic.corp_name ?? '—'}</dd>
+        <dt>サイト</dt>
+        <dd>
+          {
+            clinic.website_url ? (
+              <a class="cm-link" href={clinic.website_url} target="_blank" rel="noopener noreferrer">
+                {clinic.website_url}
+              </a>
+            ) : (
+              '—'
+            )
+          }
+        </dd>
+        <dt>公開メール</dt>
+        <dd>{clinic.public_email ?? 'なし'}{clinic.refuses_sales && '（サイトに営業お断りの表記あり）'}</dd>
+        <dt>診療科目</dt><dd>{(clinic.specialties ?? []).join('、') || '—'}</dd>
+        <dt>読み取り</dt><dd>
+          {CRAWL_STATUS[clinic.crawl_status] ?? clinic.crawl_status}（{day(clinic.last_crawled_at)}）{
+            clinic.crawl_error && ` ${clinic.crawl_error}`
+          }
+        </dd>
+        <dt>出典</dt><dd>{clinic.source === 'iryou_net' ? '医療情報ネット（厚生労働省）' : clinic.source}</dd>
+      </dl>
+    </section>
+
+    <section class="cd-card">
+      <h2>営業の状態</h2>
+      <form class="cd-form" data-action="status">
+        <label>
+          状態
+          <select name="status">
+            {
+              Object.entries(PROSPECT_STATUS).map(([k, v]) => (
+                <option value={k} selected={k === clinic.status}>
+                  {v}
+                </option>
+              ))
+            }
+          </select>
+        </label>
+        <label>
+          メモ（社内のみ）
+          <textarea name="notes" rows="3">{clinic.notes ?? ''}</textarea>
+        </label>
+        <button type="submit" class="cm-btn-secondary text-sm">保存</button>
+      </form>
+      <p class="cd-suppress">
+        {suppressed ? '配信停止中です。案内の候補に出ません。' : '案内を止めたいと言われたら、配信停止にしてください。'}
+        <button type="button" class="cm-btn-secondary text-sm" data-suppress={suppressed ? 'off' : 'on'}>
+          {suppressed ? '配信停止を解除' : '配信停止にする'}
+        </button>
+      </p>
+    </section>
+  </div>
+
+  <section class="cd-card">
+    <h2>使っている機器</h2>
+    {
+      (devicesRes.data ?? []).length ? (
+        <ul class="cd-devices">
+          {(devicesRes.data ?? []).map((d) => (
+            <li>
+              <strong>
+                {[d.maker, d.model].filter(Boolean).join(' ') || `${categoryName(d.category_slug ?? '')}（機種不明）`}
+              </strong>
+              <span>{d.category_slug ? categoryName(d.category_slug) : ''}</span>
+              <span class:list={['cd-conf', d.confidence]}>{CONFIDENCE[d.confidence] ?? d.confidence}</span>
+              {d.evidence && <span class="cd-evidence">根拠: {d.evidence}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="cd-none">まだ分かっていません。</p>
+      )
+    }
+  </section>
+
+  <section class="cd-card">
+    <h2>施術メニュー（{menus.length}件）</h2>
+    {
+      menus.length ? (
+        [...groups.entries()].map(([slug, items]) => (
+          <div class="cd-menu-group">
+            <h3>{slug ? categoryName(slug) : '機器を使わない施術・その他'}</h3>
+            <ul>
+              {items.map((m) => (
+                <li>
+                  {m.source_url ? (
+                    <a href={m.source_url} target="_blank" rel="noopener noreferrer">
+                      {m.name}
+                    </a>
+                  ) : (
+                    m.name
+                  )}
+                  {m.price_text && <span>{m.price_text}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      ) : (
+        <p class="cd-none">まだ読み取っていません。</p>
+      )
+    }
+    {removedMenus.length > 0 && <p class="cd-none">終了したメニュー: {removedMenus.map((m) => m.name).join('、')}</p>}
+  </section>
+
+  <div class="cd-grid">
+    <section class="cd-card">
+      <h2>案内の履歴</h2>
+      {
+        (outreachRes.data ?? []).length ? (
+          <ul class="cd-history">
+            {(outreachRes.data ?? []).map((o) => (
+              <li>
+                <a class="cm-link" href={`/admin/outreach?status=${o.status}#o-${o.id}`}>
+                  {OUTREACH_KINDS[o.kind as keyof typeof OUTREACH_KINDS] ?? o.kind}
+                </a>
+                <span>
+                  {OUTREACH_CHANNELS[o.channel] ?? o.channel} ・ {OUTREACH_STATUS[o.status] ?? o.status} ・{' '}
+                  {day(o.sent_at ?? o.created_at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="cd-none">まだ案内していません。</p>
+        )
+      }
+    </section>
+    <section class="cd-card">
+      <h2>検知した変化</h2>
+      {
+        (signalsRes.data ?? []).length ? (
+          <ul class="cd-history">
+            {(signalsRes.data ?? []).map((s) => (
+              <li>
+                <strong>{SIGNAL_LABELS[s.kind] ?? s.kind}</strong>
+                <span>
+                  {day(s.detected_at)} {s.detail?.name ?? ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="cd-none">まだありません。</p>
+        )
+      }
+    </section>
+  </div>
+</AdminLayout>
+
+<script define:vars={{ id }}>
+  const post = async (payload) => {
+    const res = await fetch(`/api/admin/clinics/${id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) window.location.reload();
+    else {
+      const json = await res.json().catch(() => ({}));
+      alert(json.error ?? '保存できませんでした');
+    }
+  };
+  document.querySelector('form[data-action="status"]')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    post({
+      action: 'update',
+      status: form.elements.namedItem('status').value,
+      notes: form.elements.namedItem('notes').value,
+    });
+  });
+  document.querySelector('[data-suppress]')?.addEventListener('click', (event) => {
+    const on = event.currentTarget.dataset.suppress === 'on';
+    post({ action: on ? 'suppress' : 'unsuppress' });
+  });
+</script>
+
+<style>
+  .cd-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .cd-card {
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 16px;
+  }
+  .cd-grid .cd-card {
+    margin-top: 0;
+  }
+  .cd-card h2 {
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .cd-card h3 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--plum-soft);
+    margin: 12px 0 6px;
+  }
+  .cd-card dl {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1fr);
+    gap: 6px 12px;
+    font-size: 14px;
+  }
+  .cd-card dt {
+    color: var(--plum-soft);
+  }
+  .cd-card dd {
+    overflow-wrap: anywhere;
+  }
+  .cd-form {
+    display: grid;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .cd-form label {
+    display: grid;
+    gap: 4px;
+  }
+  .cd-form select,
+  .cd-form textarea {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 14px;
+    background: #fff;
+  }
+  .cd-form button {
+    justify-self: start;
+  }
+  .cd-suppress {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--plum-soft);
+  }
+  .cd-devices li,
+  .cd-history li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: baseline;
+    padding: 8px 0;
+    font-size: 14px;
+  }
+  .cd-devices li + li,
+  .cd-history li + li {
+    border-top: 1px solid var(--line);
+  }
+  .cd-devices span,
+  .cd-history span {
+    font-size: 13px;
+    color: var(--plum-soft);
+  }
+  .cd-conf {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0 6px;
+  }
+  .cd-conf.stated,
+  .cd-conf.confirmed {
+    border-color: var(--plum);
+    color: var(--plum) !important;
+  }
+  .cd-evidence {
+    flex-basis: 100%;
+  }
+  .cd-menu-group ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 4px 16px;
+    font-size: 14px;
+  }
+  .cd-menu-group li span {
+    color: var(--plum-soft);
+    font-size: 12px;
+    margin-left: 6px;
+  }
+  .cd-none {
+    color: var(--plum-soft);
+    font-size: 13px;
+  }
+  @media (max-width: 767px) {
+    .cd-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

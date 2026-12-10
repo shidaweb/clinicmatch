@@ -279,6 +279,20 @@ const fields: Record<string, string> = {
           {['listings', 'wanted_requests'].includes(item.source) && (
             <p class="mt-5">公開状態：{POST_STATUS_LABELS[item.publication] ?? item.publication}</p>
           )}
+          {item.source === 'wanted_requests' && (
+            <p class="mt-3">
+              <a class="cm-link" href={`/admin/outreach/new?wanted=${item.id}`}>
+                この機器を使っているクリニックに「ありませんか」と聞く →
+              </a>
+            </p>
+          )}
+          {item.source === 'listings' && (
+            <p class="mt-3">
+              <a class="cm-link" href={`/admin/outreach/new?listing=${item.id}&kind=in_stock`}>
+                この在庫をクリニックに案内する →
+              </a>
+            </p>
+          )}
           {item.source === 'consultations' && (
             <div class="mt-6">
               <p>運営への通知：{str(item.raw.notification_status) || '記録なし（旧受付）'}</p>

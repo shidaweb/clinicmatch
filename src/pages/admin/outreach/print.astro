@@ -1,0 +1,96 @@
+---
+export const prerender = false;
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+const admin = createSupabaseAdminClient(Astro.locals as never);
+const { data } = await admin
+  .from('outreach_log')
+  .select('id, to_name, to_postal_code, to_address, subject, body, approved_at')
+  .eq('status', 'approved')
+  .eq('channel', 'post')
+  .order('approved_at', { ascending: true })
+  .limit(500);
+const letters = data ?? [];
+const today = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'long' }).format(new Date());
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>案内状の印刷（{letters.length}</title></head
+  >通）
+  <style>
+    @page {
+      size: A4;
+      margin: 22mm 20mm;
+    }
+    body {
+      font-family: 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+      color: #222;
+      margin: 0;
+    }
+    .toolbar {
+      padding: 12px 20px;
+      background: #f4efe9;
+      font-family: sans-serif;
+      font-size: 14px;
+    }
+    .letter {
+      page-break-after: always;
+      padding: 8mm 0;
+      max-width: 170mm;
+      margin: 0 auto;
+    }
+    .to {
+      font-size: 11pt;
+      margin-bottom: 10mm;
+      line-height: 1.7;
+    }
+    .date {
+      text-align: right;
+      font-size: 10.5pt;
+    }
+    h1 {
+      font-size: 13pt;
+      margin: 8mm 0 6mm;
+    }
+    pre {
+      white-space: pre-wrap;
+      font-family: inherit;
+      font-size: 10.5pt;
+      line-height: 1.9;
+      margin: 0;
+    }
+    @media print {
+      .toolbar {
+        display: none;
+      }
+    }
+  </style>
+
+  <body>
+    <div class="toolbar">
+      承認済みの郵送案内 {letters.length}通。印刷して投函したら、管理画面の「案内」で送付済みにしてください。
+      <button type="button" onclick="window.print()">印刷する</button>
+    </div>
+    {
+      letters.map((l) => (
+        <section class="letter">
+          <div class="to">
+            {l.to_postal_code && <div>〒{l.to_postal_code}</div>}
+            <div>{l.to_address}</div>
+            <div>{l.to_name}</div>
+          </div>
+          <p class="date">{today}</p>
+          <h1>{l.subject.replace(/^【クリニックマッチ】/, '')}</h1>
+          <pre>{l.body}</pre>
+        </section>
+      ))
+    }
+  </body>
+</html>

@@ -1,0 +1,281 @@
+---
+export const prerender = false;
+import AdminLayout from '~/layouts/AdminLayout.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { isUuid } from '~/lib/http';
+import { categoryName } from '~/lib/categories';
+import { getSiteUrl } from '~/lib/emails/helpers';
+import {
+  OUTREACH_KINDS,
+  buildDraft,
+  findCandidates,
+  isOutreachKind,
+  loadDraftSource,
+  postalLabel,
+} from '~/lib/prospects';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+const admin = createSupabaseAdminClient(Astro.locals as never);
+
+const params = Astro.url.searchParams;
+const listingId = params.get('listing');
+const wantedId = params.get('wanted');
+const kindParam = params.get('kind') ?? (wantedId ? 'wanted' : 'in_stock');
+const kind = isOutreachKind(kindParam) ? kindParam : 'in_stock';
+if (!(isUuid(listingId) || isUuid(wantedId))) return Astro.redirect('/admin/outreach');
+
+const src = await loadDraftSource(admin, {
+  listingId: isUuid(listingId) ? listingId : null,
+  wantedId: isUuid(wantedId) ? wantedId : null,
+});
+const item = src.listing ?? src.wanted;
+if (!item) return Astro.redirect('/admin/outreach');
+const machine = [item.maker, item.model].filter(Boolean).join(' ') || categoryName(item.category_slug);
+const prefecture = src.listing?.location_prefecture ?? src.wanted?.area_prefecture ?? null;
+
+const { candidates, models, error } = await findCandidates(admin, kind, {
+  category_slug: item.category_slug,
+  maker: item.maker,
+  model: item.model,
+  prefecture,
+});
+const open = candidates.filter((c) => !c.blocked);
+const anySameModel = open.some((c) => c.sameModel);
+const defaultChecked = new Set(
+  (anySameModel ? open.filter((c) => c.sameModel) : open).slice(0, 30).map((c) => c.prospect.id)
+);
+const preview = open[0] ? buildDraft(kind, open[0].prospect, open[0], src, getSiteUrl(Astro.locals as never)) : null;
+const backHref = src.listing ? `/admin/equipment/${src.listing.id}` : `/admin/crm/wanted_requests/${src.wanted!.id}`;
+---
+
+<AdminLayout
+  title={`${OUTREACH_KINDS[kind]}：${machine}`}
+  subtitle="案内するクリニックを選んで下書きを作ります。送るのは「案内」で承認してからです。"
+  metadata={{ title: '案内先を選ぶ｜運営管理' }}
+  maxWidth="6xl"
+>
+  <a href={backHref} class="cm-link text-sm">← {src.listing ? '機器ページ' : '探している機器'}</a>
+
+  {
+    src.listing && (
+      <nav class="on-kinds" aria-label="案内の種類">
+        <a href={`?listing=${src.listing.id}&kind=in_stock`} aria-current={kind === 'in_stock' ? 'page' : undefined}>
+          {OUTREACH_KINDS.in_stock}
+        </a>
+        <a href={`?listing=${src.listing.id}&kind=sold`} aria-current={kind === 'sold' ? 'page' : undefined}>
+          {OUTREACH_KINDS.sold}
+        </a>
+      </nav>
+    )
+  }
+
+  <p class="on-note">
+    {
+      kind === 'in_stock' &&
+        `${categoryName(item.category_slug)}の施術をしているクリニックに、この在庫を案内します（同じ機種を使っている院が先頭）。`
+    }
+    {kind === 'sold' && 'この機種を使っているクリニックに、成約したことと価格帯を伝え、出品を促します。'}
+    {
+      kind === 'wanted' &&
+        'この機種を使っているクリニックに、探している方がいることを伝え、お譲りいただけないか聞きます。'
+    }
+    {models.length > 0 && ` 照合した機種名: ${models.join('、')}`}
+  </p>
+
+  {
+    error && (
+      <p role="alert" class="crm-warning mb-4">
+        {error}
+      </p>
+    )
+  }
+
+  {
+    candidates.length ? (
+      <form id="outreach-form" data-kind={kind} data-listing={src.listing?.id ?? ''} data-wanted={src.wanted?.id ?? ''}>
+        <div class="on-bar">
+          <span>
+            候補 {candidates.length}院（案内できる院 {open.length}）
+          </span>
+          <button type="submit" class="cm-btn-primary text-sm">
+            選んだ院の下書きを作る
+          </button>
+        </div>
+        <ul class="on-list">
+          {candidates.map((c) => (
+            <li class:list={{ blocked: c.blocked }}>
+              <label>
+                <input
+                  type="checkbox"
+                  name="prospect"
+                  value={c.prospect.id}
+                  checked={defaultChecked.has(c.prospect.id)}
+                  disabled={Boolean(c.blocked)}
+                />
+                <span>
+                  <a class="cm-link" href={`/admin/clinics/${c.prospect.id}`} target="_blank">
+                    {c.prospect.name}
+                  </a>
+                  <small>{postalLabel(c.prospect)}</small>
+                </span>
+                <span class:list={['on-reason', { same: c.sameModel }]}>{c.reason}</span>
+                <span class="on-block">{c.blocked ?? ''}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </form>
+    ) : (
+      !error && (
+        <p class="on-empty">
+          この機器に合うクリニックはまだDBにありません。名簿の取り込みとメニューの読み取りが進むと出てきます。
+        </p>
+      )
+    )
+  }
+
+  {
+    preview && (
+      <section class="on-preview">
+        <h2>文面の例（{open[0].prospect.name}あて・郵送）</h2>
+        <p class="on-subject">{preview.subject}</p>
+        <pre>{preview.body}</pre>
+        <p class="on-note">下書きを作ったあと、「案内」で1通ずつ直せます。</p>
+      </section>
+    )
+  }
+</AdminLayout>
+
+<script>
+  const form = document.getElementById('outreach-form') as HTMLFormElement | null;
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const ids = [...form.querySelectorAll<HTMLInputElement>('input[name="prospect"]:checked')].map((i) => i.value);
+    if (!ids.length) return alert('クリニックを選んでください');
+    const button = form.querySelector('button[type="submit"]') as HTMLButtonElement;
+    button.disabled = true;
+    const res = await fetch('/api/admin/outreach', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: form.dataset.kind,
+        listing_id: form.dataset.listing || null,
+        wanted_request_id: form.dataset.wanted || null,
+        prospect_ids: ids,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) window.location.href = '/admin/outreach?status=draft';
+    else {
+      button.disabled = false;
+      alert(json.error ?? '下書きを作れませんでした');
+    }
+  });
+</script>
+
+<style>
+  .on-kinds {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .on-kinds a {
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+    background: var(--ivory);
+  }
+  .on-kinds a[aria-current] {
+    background: var(--plum);
+    border-color: var(--plum);
+    color: #fff;
+  }
+  .on-note {
+    font-size: 13px;
+    color: var(--plum-soft);
+    margin: 12px 0;
+  }
+  .on-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-size: 14px;
+  }
+  .on-list {
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    max-height: 560px;
+    overflow-y: auto;
+  }
+  .on-list li + li {
+    border-top: 1px solid var(--line);
+  }
+  .on-list label {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1.6fr) minmax(0, 1fr) 180px;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 16px;
+    font-size: 14px;
+  }
+  .on-list small {
+    display: block;
+    color: var(--plum-soft);
+    font-size: 12px;
+  }
+  .on-list li.blocked {
+    opacity: 0.55;
+  }
+  .on-reason {
+    font-size: 13px;
+    color: var(--plum-soft);
+  }
+  .on-reason.same {
+    color: var(--plum);
+    font-weight: 700;
+  }
+  .on-block {
+    font-size: 12px;
+    color: var(--plum-soft);
+  }
+  .on-empty {
+    padding: 32px 0;
+    color: var(--plum-soft);
+  }
+  .on-preview {
+    margin-top: 24px;
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .on-preview h2 {
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .on-subject {
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .on-preview pre {
+    white-space: pre-wrap;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  @media (max-width: 767px) {
+    .on-list label {
+      grid-template-columns: 24px minmax(0, 1fr);
+    }
+    .on-reason,
+    .on-block {
+      grid-column: 2;
+    }
+  }
+</style>

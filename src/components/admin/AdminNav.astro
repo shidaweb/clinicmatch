@@ -7,6 +7,7 @@ const groups = [
       { href: '/admin/equipment', label: '機器' },
       { href: '/admin/crm?source=wanted_requests', label: '探している機器' },
       { href: '/admin/members', label: '会員' },
+      { href: '/admin/clinics', label: 'クリニック', also: ['/admin/outreach'] },
     ],
   },
   {
@@ -28,7 +29,9 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/admin';
       <div class="admin-nav-group">
         <p>{group.label}</p>
         {group.links.map((link) => {
-          const active = 'exact' in link ? path === link.href : path === link.href || path.startsWith(`${link.href}/`);
+          const prefixes: string[] = [link.href, ...(('also' in link && link.also) || [])];
+          const active =
+            'exact' in link ? path === link.href : prefixes.some((p) => path === p || path.startsWith(`${p}/`));
           return (
             <a href={link.href} aria-current={active ? 'page' : undefined}>
               {link.label}

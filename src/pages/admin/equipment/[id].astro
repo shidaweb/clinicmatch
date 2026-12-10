@@ -31,6 +31,9 @@ const [sellerRes, approachesRes, threadsRes, agreementsRes] = await Promise.all(
   admin.from('mediation_agreements').select('id, status, commission_rate, signed_at').eq('listing_id', id),
 ]);
 const approaches = approachesRes.data ?? [];
+// クリニックへの案内（migration 0023 前はテーブルがないので0件扱い）
+const { data: outreachRows } = await admin.from('outreach_log').select('kind, status').eq('listing_id', id).neq('status', 'cancelled');
+const outreachCount = (k: string) => (outreachRows ?? []).filter((o) => o.kind === k).length;
 const threads = threadsRes.data ?? [];
 const agreements = (agreementsRes.data ?? []).filter((a) => a.status !== 'cancelled');
 
@@ -233,6 +236,18 @@ const INVOICE_STATUS: Record<string, string> = { issued: '請求済み・入金�
       <a href="/admin/deals" class="cm-link text-sm">売買・請求の画面へ</a>
     </section>
     <section class="eq-card">
+      <h2>クリニックへの案内</h2>
+      <p class="eq-none">メニューDBから、この機器に合うクリニックを選んで郵送の案内を作ります。</p>
+      <p>
+        <a href={`/admin/outreach/new?listing=${id}&kind=in_stock`} class="cm-link text-sm">在庫ありますを案内する</a>
+        {outreachCount('in_stock') > 0 && `（${outreachCount('in_stock')}件）`}
+      </p>
+      <p>
+        <a href={`/admin/outreach/new?listing=${id}&kind=sold`} class="cm-link text-sm">売れましたを案内する</a>
+        {outreachCount('sold') > 0 && `（${outreachCount('sold')}件）`}
+      </p>
+    </section>
+    <section class="eq-card">
       <h2>メモ・履歴</h2>
       <p class="eq-none">内部メモと対応履歴は出品者には見えません。</p>
       <a href={`/admin/crm/listings/${id}`} class="cm-link text-sm">出品の詳細・メモを開く</a>
@@ -415,7 +430,7 @@ const INVOICE_STATUS: Record<string, string> = { issued: '請求済み・入金�
   }
   .eq-summary {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
   }
   .eq-summary .eq-card a {

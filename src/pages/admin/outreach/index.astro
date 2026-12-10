@@ -1,0 +1,343 @@
+---
+export const prerender = false;
+import AdminLayout from '~/layouts/AdminLayout.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { OUTREACH_CHANNELS, OUTREACH_KINDS, OUTREACH_STATUS } from '~/lib/prospects';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+const admin = createSupabaseAdminClient(Astro.locals as never);
+
+const TABS = ['draft', 'approved', 'sent', 'replied', 'cancelled'] as const;
+const requested = Astro.url.searchParams.get('status') ?? 'draft';
+const status = (TABS as readonly string[]).includes(requested) ? requested : 'draft';
+
+const [listRes, ...countRes] = await Promise.all([
+  admin
+    .from('outreach_log')
+    .select(
+      'id, prospect_id, kind, channel, listing_id, wanted_request_id, subject, body, to_name, to_postal_code, to_address, status, created_at, approved_at, sent_at, reply_note'
+    )
+    .eq('status', status)
+    .order('created_at', { ascending: false })
+    .limit(300),
+  ...TABS.map((s) => admin.from('outreach_log').select('id', { count: 'exact', head: true }).eq('status', s)),
+]);
+const counts = Object.fromEntries(TABS.map((s, i) => [s, countRes[i].count ?? 0]));
+const items = listRes.data ?? [];
+const loadError = listRes.error ? '案内を読めませんでした。migration 0023 が適用されているか確認してください。' : '';
+
+const prospectIds = [...new Set(items.map((i) => i.prospect_id))];
+const listingIds = [...new Set(items.map((i) => i.listing_id).filter(Boolean))] as string[];
+const wantedIds = [...new Set(items.map((i) => i.wanted_request_id).filter(Boolean))] as string[];
+const [prospectsRes, listingsRes, wantedRes] = await Promise.all([
+  prospectIds.length ? admin.from('prospects').select('id, name, prefecture').in('id', prospectIds) : { data: [] },
+  listingIds.length ? admin.from('listings').select('id, maker, model').in('id', listingIds) : { data: [] },
+  wantedIds.length
+    ? admin.from('wanted_requests').select('id, maker, model, category_slug').in('id', wantedIds)
+    : { data: [] },
+]);
+const clinicName = (id: string) => (prospectsRes.data ?? []).find((p) => p.id === id)?.name ?? 'クリニック';
+const machine = (i: (typeof items)[number]) => {
+  const row = i.listing_id
+    ? (listingsRes.data ?? []).find((l) => l.id === i.listing_id)
+    : (wantedRes.data ?? []).find((w) => w.id === i.wanted_request_id);
+  return [row?.maker, row?.model].filter(Boolean).join(' ');
+};
+const day = (iso: string | null | undefined) =>
+  iso
+    ? new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' }).format(
+        new Date(iso)
+      )
+    : '';
+const editable = status === 'draft' || status === 'approved';
+---
+
+<AdminLayout
+  title="案内"
+  subtitle="クリニックへの案内の下書きを確認し、承認したものだけを送ります。最初の連絡は郵送です。"
+  metadata={{ title: '案内｜運営管理' }}
+  maxWidth="6xl"
+>
+  <nav class="cl-tabs" aria-label="クリニックと案内">
+    <a href="/admin/clinics">クリニック</a>
+    <a href="/admin/outreach" aria-current="page">案内</a>
+  </nav>
+
+  <nav class="ol-status" aria-label="状態で絞り込む">
+    {
+      TABS.map((s) => (
+        <a href={`/admin/outreach?status=${s}`} aria-current={s === status ? 'page' : undefined}>
+          {OUTREACH_STATUS[s]} <span>{counts[s]}</span>
+        </a>
+      ))
+    }
+  </nav>
+
+  {
+    loadError && (
+      <p role="alert" class="crm-warning mb-4">
+        {loadError}
+      </p>
+    )
+  }
+
+  {
+    items.length > 0 && (status === 'draft' || status === 'approved') && (
+      <div class="ol-bar">
+        <label>
+          <input type="checkbox" id="ol-all" /> すべて選ぶ
+        </label>
+        {status === 'draft' && (
+          <>
+            <button type="button" class="cm-btn-primary text-sm" data-bulk="approve">
+              選んだ案内を承認する
+            </button>
+            <button type="button" class="cm-btn-secondary text-sm" data-bulk="cancel">
+              取り消す
+            </button>
+          </>
+        )}
+        {status === 'approved' && (
+          <>
+            <a class="cm-btn-secondary text-sm" href="/admin/outreach/print" target="_blank">
+              印刷用を開く
+            </a>
+            <a class="cm-btn-secondary text-sm" href="/api/admin/outreach/export">
+              宛名CSV
+            </a>
+            <button type="button" class="cm-btn-primary text-sm" data-bulk="sent">
+              選んだ案内を送付済みにする
+            </button>
+            <button type="button" class="cm-btn-secondary text-sm" data-bulk="unapprove">
+              下書きに戻す
+            </button>
+          </>
+        )}
+      </div>
+    )
+  }
+
+  {
+    items.length ? (
+      <ul class="ol-list">
+        {items.map((i) => (
+          <li id={`o-${i.id}`}>
+            <div class="ol-head">
+              {editable && (
+                <input
+                  type="checkbox"
+                  class="ol-check"
+                  value={i.id}
+                  aria-label={`${clinicName(i.prospect_id)}を選ぶ`}
+                />
+              )}
+              <span class="ol-kind">{OUTREACH_KINDS[i.kind as keyof typeof OUTREACH_KINDS] ?? i.kind}</span>
+              <a class="cm-link" href={`/admin/clinics/${i.prospect_id}`}>
+                {clinicName(i.prospect_id)}
+              </a>
+              <span class="ol-meta">
+                {machine(i)} ・ {OUTREACH_CHANNELS[i.channel] ?? i.channel} ・{' '}
+                {day(i.sent_at ?? i.approved_at ?? i.created_at)}
+              </span>
+            </div>
+            <details>
+              <summary>{i.subject}</summary>
+              <p class="ol-to">
+                {i.to_postal_code && `〒${i.to_postal_code} `}
+                {i.to_address} {i.to_name}
+              </p>
+              {editable ? (
+                <form class="ol-edit" data-id={i.id}>
+                  <input name="subject" value={i.subject} aria-label="件名" />
+                  <textarea name="body" rows="16" aria-label="本文">
+                    {i.body}
+                  </textarea>
+                  <button type="submit" class="cm-btn-secondary text-sm">
+                    文面を保存
+                  </button>
+                </form>
+              ) : (
+                <pre>{i.body}</pre>
+              )}
+              {status === 'sent' && (
+                <form class="ol-reply" data-id={i.id}>
+                  <input
+                    name="reply_note"
+                    placeholder="返信の内容メモ（例: 電話あり、査定希望）"
+                    aria-label="返信メモ"
+                  />
+                  <button type="submit" class="cm-btn-secondary text-sm">
+                    返信ありにする
+                  </button>
+                </form>
+              )}
+              {i.reply_note && <p class="ol-to">返信メモ: {i.reply_note}</p>}
+            </details>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      !loadError && (
+        <p class="ol-empty">
+          {status === 'draft'
+            ? '下書きはありません。機器ページや探している機器の「クリニックに案内する」から作れます。'
+            : 'この状態の案内はありません。'}
+        </p>
+      )
+    )
+  }
+</AdminLayout>
+
+<script>
+  const post = async (url: string, payload: unknown) => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) alert(json.error ?? '保存できませんでした');
+    return res.ok;
+  };
+  document.getElementById('ol-all')?.addEventListener('change', (event) => {
+    const on = (event.currentTarget as HTMLInputElement).checked;
+    document.querySelectorAll<HTMLInputElement>('.ol-check').forEach((c) => (c.checked = on));
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-bulk]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const ids = [...document.querySelectorAll<HTMLInputElement>('.ol-check:checked')].map((c) => c.value);
+      if (!ids.length) return alert('案内を選んでください');
+      const action = button.dataset.bulk;
+      const label = button.textContent?.trim() ?? '';
+      if (!confirm(`${ids.length}件を「${label}」にします。よろしいですか？`)) return;
+      button.disabled = true;
+      if (await post('/api/admin/outreach/bulk', { ids, action })) window.location.reload();
+      else button.disabled = false;
+    });
+  });
+  document.querySelectorAll<HTMLFormElement>('form.ol-edit').forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const subject = (form.elements.namedItem('subject') as HTMLInputElement).value;
+      const body = (form.elements.namedItem('body') as HTMLTextAreaElement).value;
+      if (await post(`/api/admin/outreach/${form.dataset.id}`, { action: 'edit', subject, body }))
+        window.location.reload();
+    });
+  });
+  document.querySelectorAll<HTMLFormElement>('form.ol-reply').forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const note = (form.elements.namedItem('reply_note') as HTMLInputElement).value;
+      if (await post(`/api/admin/outreach/${form.dataset.id}`, { action: 'replied', reply_note: note }))
+        window.location.reload();
+    });
+  });
+</script>
+
+<style>
+  .cl-tabs,
+  .ol-status {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .cl-tabs a,
+  .ol-status a {
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+    background: var(--ivory);
+  }
+  .cl-tabs a[aria-current],
+  .ol-status a[aria-current] {
+    background: var(--plum);
+    border-color: var(--plum);
+    color: #fff;
+  }
+  .ol-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+  .ol-bar label {
+    margin-right: 8px;
+  }
+  .ol-list {
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .ol-list > li {
+    padding: 12px 20px;
+  }
+  .ol-list > li + li {
+    border-top: 1px solid var(--line);
+  }
+  .ol-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    font-size: 14px;
+  }
+  .ol-kind {
+    border: 1px solid var(--plum);
+    border-radius: 4px;
+    padding: 1px 8px;
+    font-size: 12px;
+  }
+  .ol-meta {
+    color: var(--plum-soft);
+    font-size: 13px;
+  }
+  details {
+    margin-top: 6px;
+    font-size: 14px;
+  }
+  summary {
+    cursor: pointer;
+    color: var(--plum-soft);
+  }
+  .ol-to {
+    margin: 8px 0;
+    font-size: 13px;
+    color: var(--plum-soft);
+  }
+  .ol-edit,
+  .ol-reply {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .ol-edit input,
+  .ol-edit textarea,
+  .ol-reply input {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 14px;
+    background: #fff;
+    font-family: inherit;
+    line-height: 1.7;
+  }
+  .ol-edit button,
+  .ol-reply button {
+    justify-self: start;
+  }
+  pre {
+    white-space: pre-wrap;
+    font-family: inherit;
+    line-height: 1.8;
+  }
+  .ol-empty {
+    padding: 32px 0;
+    color: var(--plum-soft);
+  }
+</style>
