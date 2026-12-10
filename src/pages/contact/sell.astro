@@ -8,7 +8,7 @@ export const prerender = true;
 const metadata = {
   title: '売りたい方へ｜中古美容医療機器の売却',
   description:
-    '使わなくなった美容医療機器を、ほかのクリニックへ。運営は仲介役で、登録・掲載は無料。売れたときだけ成約額の6%を仲介手数料としていただきます。',
+    '使わなくなった美容医療機器を、ほかのクリニックへ。運営は仲介役で、登録・掲載は無料。売れたときだけ成約額の6%（税別）を仲介手数料としていただきます。',
 };
 
 const REGISTER_HREF = '/auth/register?trade_side=sell';
@@ -48,7 +48,7 @@ const faqs = [
       <div>
         <h1 class="cm-heading text-[28px] md:text-[38px] font-bold leading-snug">使わなくなった機器を、<br class="hidden sm:block" />ほかのクリニックへ。</h1>
         <p class="mt-4 text-plum-soft leading-relaxed">
-          クリニックマッチは、クリニック同士の中古機器の売買を仲介するサービスです。運営は売主にも買主にもなりません。登録と掲載は無料で、売れたときだけ成約額の6%を仲介手数料としていただきます。
+          クリニックマッチは、クリニック同士の中古機器の売買を仲介するサービスです。運営は売主にも買主にもなりません。登録と掲載は無料で、売れたときだけ成約額の6%（税別）を仲介手数料としていただきます。
         </p>
         <a href={REGISTER_HREF} class="cm-btn-primary mt-8 inline-flex">無料で登録する</a>
         <p class="mt-3 text-sm text-plum-soft">登録済みの方は <a href="/account/listings/new" class="text-rose font-medium hover:underline">出品を申し込む</a></p>
@@ -69,13 +69,14 @@ const faqs = [
   <section class="py-12 md:py-16 bg-ivory border-y border-line" aria-labelledby="sell-fee-heading">
     <div class="max-w-content mx-auto px-4 sm:px-6 grid gap-8 md:grid-cols-2 md:items-start">
       <div>
-        <h2 id="sell-fee-heading" class="cm-heading text-xl md:text-2xl font-semibold text-plum">仲介手数料は成約額の6%</h2>
+        <h2 id="sell-fee-heading" class="cm-heading text-xl md:text-2xl font-semibold text-plum">仲介手数料は成約額の6%（税別）</h2>
         <p class="mt-3 text-sm text-plum-soft leading-relaxed">月額や掲載料はありません。売買が成立したときに、運営から売り手へ請求します。</p>
       </div>
       <dl class="sell-fee">
         <div><dt>成約額</dt><dd>1,000,000円</dd></div>
         <div><dt>仲介手数料（6%）</dt><dd>60,000円</dd></div>
-        <div class="sell-fee-total"><dt>受け取り</dt><dd>940,000円</dd></div>
+        <div><dt>消費税（10%）</dt><dd>6,000円</dd></div>
+        <div class="sell-fee-total"><dt>受け取り</dt><dd>934,000円</dd></div>
       </dl>
     </div>
   </section>
@@ -112,7 +113,7 @@ const faqs = [
       </div>
       <div class="mt-10 text-center">
         <a href={REGISTER_HREF} class="cm-btn-primary inline-flex">無料で登録する</a>
-        <p class="mt-3 text-sm text-plum-soft">登録の前に相談したい方は <a href="/contact" class="text-rose font-medium hover:underline">相談フォーム</a> から</p>
+        <p class="mt-3 text-sm text-plum-soft">登録の前に相談したい方は <a href="https://lin.ee/vepVhWc" target="_blank" rel="noopener noreferrer" class="text-rose font-medium hover:underline">LINE</a> か <a href="/contact" class="text-rose font-medium hover:underline">相談フォーム</a> から</p>
       </div>
     </div>
   </section>
