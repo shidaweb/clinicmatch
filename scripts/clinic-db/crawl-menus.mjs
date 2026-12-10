@@ -2,7 +2,7 @@
 // クリニックの公式サイトから施術メニューと使っている機器を読み取り、prospect_menus / prospect_devices に入れる。
 //
 // 使い方（リポジトリ直下で）:
-//   node scripts/clinic-db/crawl-menus.mjs [--pref=東京都] [--limit=100] [--recrawl-days=30] [--id=<prospect id>] [--dry-run]
+//   node scripts/clinic-db/crawl-menus.mjs [--pref=東京都] [--limit=100] [--recrawl-days=30] [--beauty] [--id=<prospect id>] [--dry-run]
 //
 // 守ること:
 // - robots.txt で禁止されているページは読まない（User-agent: * と ClinicMatchBot を見る）
@@ -14,7 +14,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod/v4';
-import { loadEnv, supabase, args, normalizeAlias, sleep } from './lib.mjs';
+import { loadEnv, supabase, args, resolveDevice, sleep } from './lib.mjs';
 
 loadEnv();
 const opt = args();
@@ -60,14 +60,23 @@ const Extract = z.object({
       z.object({
         name_as_written: z
           .string()
-          .describe('サイトに書かれている機器名そのまま（例: ウルセラ、ピコシュア、ジェントルマックスプロ）'),
+          .describe(
+            'サイトに書かれている機器の製品名そのまま（例: ウルセラ、ピコシュア、ジェントルマックスプロ）。「炭酸ガスレーザー」「IPL」「ピコレーザー」のような種類名だけのものは入れない'
+          ),
         maker: z.string().nullable(),
-        model: z.string().nullable().describe('正式な機種名（英字表記が分かれば英字）'),
+        model: z
+          .string()
+          .nullable()
+          .describe(
+            '正式な機種名（英字表記が分かれば英字）。メーカー名や括弧の説明は含めない。種類名しか分からなければ null'
+          ),
         category_slug: z.string().nullable(),
         evidence: z.string().describe('機器名が出てくる箇所の短い引用（60字以内）'),
       })
     )
-    .describe('サイトに名前が明記されている医療機器だけ。推測で書かない。化粧品・薬剤名は含めない'),
+    .describe(
+      'サイトに製品名（ブランド名・機種名）が明記されている美容医療の機器だけ。推測で書かない。種類名だけのもの、化粧品・薬剤名、一般診療の検査機器（エコー、骨密度、内視鏡など）は含めない'
+    ),
   closing_notice: z.boolean().describe('閉院・休院・移転のお知らせがあるか'),
   public_email: z
     .string()
@@ -84,7 +93,7 @@ const SYSTEM = `あなたは日本の美容クリニックの公式サイトか�
 ${Object.entries(CATEGORIES)
   .map(([k, v]) => `- ${k}: ${v}`)
   .join('\n')}
-機器名が書かれていない施術（例: 「医療脱毛」だけ）は menus にカテゴリ付きで入れ、devices には入れません。
+機器の製品名が書かれていない施術（例: 「医療脱毛」「炭酸ガスレーザー」「IPL光治療」だけ）は menus にカテゴリ付きで入れ、devices には入れません。
 人名（院長名など）は出力に含めません。`;
 
 const db = supabase();
@@ -116,6 +125,7 @@ else {
   const before = new Date(Date.now() - RECRAWL_DAYS * 86_400_000).toISOString();
   query = query.or(`last_crawled_at.is.null,last_crawled_at.lt."${before}"`);
   if (opt.pref) query = query.eq('prefecture', opt.pref);
+  if (opt.beauty) query = query.eq('is_beauty', true);
 }
 const { data: targets, error: targetError } = await query;
 if (targetError) throw targetError;
@@ -360,18 +370,14 @@ async function crawlOne(p) {
   // 機器: 名前が書かれているもの（stated）＋ 機器名のないカテゴリ（inferred、model なし）
   const devices = new Map();
   for (const d of out.devices) {
-    const hit = aliases.get(normalizeAlias(d.name_as_written)) ?? aliases.get(normalizeAlias(d.model));
-    const model = hit?.model ?? d.model ?? d.name_as_written;
-    const category = hit?.category_slug ?? (VALID_CATS.has(d.category_slug) ? d.category_slug : null);
-    devices.set(`${model.toLowerCase()}|${category ?? ''}`, {
-      maker: hit?.maker ?? d.maker,
-      model,
-      category_slug: category,
-      confidence: 'stated',
-      evidence: d.evidence.slice(0, 120),
-    });
+    const r = resolveDevice(d, aliases, VALID_CATS);
+    // 機種の分からない種類名は、下のカテゴリ推定（inferred）と同じ扱い
+    const key = r.model ? `${r.model.toLowerCase()}|${r.category_slug ?? ''}` : `|${r.category_slug ?? ''}`;
+    if (!r.model && (!r.category_slug || devices.has(key))) continue;
+    if (devices.has(key)) continue;
+    devices.set(key, { ...r, evidence: d.evidence.slice(0, 120) });
   }
-  const statedCats = new Set([...devices.values()].map((d) => d.category_slug));
+  const statedCats = new Set([...devices.values()].filter((d) => d.model).map((d) => d.category_slug));
   for (const m of out.menus) {
     const cat = VALID_CATS.has(m.category_slug) ? m.category_slug : null;
     if (!cat || statedCats.has(cat) || devices.has(`|${cat}`)) continue;
