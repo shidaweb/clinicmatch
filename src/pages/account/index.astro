@@ -11,11 +11,15 @@ import { hasSupabaseConfig } from '~/lib/env';
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile) return Astro.redirect('/auth/login');
 
-let listings: Array<{ id: string; maker: string; model: string; status: string }> = [];
-let wanted: Array<{ id: string; category_slug: string; maker: string | null; model: string | null; status: string }> =
-  [];
-let approachesCount = 0;
-let threadsCount = 0;
+type Listing = { id: string; maker: string; model: string; status: string };
+type Wanted = { id: string; category_slug: string; maker: string | null; model: string | null; status: string };
+type Inquiry = { id: string; status: string; listing: { maker: string | null; model: string | null } | null };
+type Notice = { id: string; thread_id: string; body: string; created_at: string };
+
+let listings: Listing[] = [];
+let wanted: Wanted[] = [];
+let inquiries: Inquiry[] = [];
+let notices: Notice[] = [];
 let loadFailed = false;
 
 if (hasSupabaseConfig(Astro.locals as never)) {
@@ -23,8 +27,8 @@ if (hasSupabaseConfig(Astro.locals as never)) {
   const [
     { data: myListings, error: listingsError },
     { data: myWanted, error: wantedError },
-    { count: approachCount, error: approachesError },
-    { count: threadCount, error: threadsError },
+    { data: myInquiries, error: inquiriesError },
+    { data: myThreads, error: threadsError },
   ] = await Promise.all([
     supabase
       .from('listings')
@@ -40,30 +44,62 @@ if (hasSupabaseConfig(Astro.locals as never)) {
       .is('archived_at', null)
       .order('created_at', { ascending: false })
       .limit(5),
-    supabase.from('approaches').select('*', { count: 'exact', head: true }).or(`from_org_id.eq.${profile.org_id}`),
+    supabase
+      .from('approaches')
+      .select('id, status, listing:listings(maker, model)')
+      .eq('from_org_id', profile.org_id)
+      .eq('kind', 'interest')
+      .order('created_at', { ascending: false })
+      .limit(5),
     supabase
       .from('threads')
-      .select('*', { count: 'exact', head: true })
+      .select('id')
       .or(`buyer_org_id.eq.${profile.org_id},seller_org_id.eq.${profile.org_id}`),
   ]);
-  loadFailed = Boolean(listingsError || wantedError || approachesError || threadsError);
-  listings = myListings ?? [];
-  wanted = myWanted ?? [];
-  approachesCount = approachCount ?? 0;
-  threadsCount = threadCount ?? 0;
+  const threadIds = (myThreads ?? []).map((t) => t.id);
+  let noticesError: unknown = null;
+  if (threadIds.length) {
+    const result = await supabase
+      .from('messages')
+      .select('id, thread_id, body, created_at')
+      .in('thread_id', threadIds)
+      .eq('sender_type', 'operator')
+      .order('created_at', { ascending: false })
+      .limit(5);
+    notices = (result.data ?? []) as Notice[];
+    noticesError = result.error;
+  }
+  loadFailed = Boolean(listingsError || wantedError || inquiriesError || threadsError || noticesError);
+  listings = (myListings ?? []) as Listing[];
+  wanted = (myWanted ?? []) as Wanted[];
+  inquiries = (myInquiries ?? []) as unknown as Inquiry[];
 }
 
 const metadata = { title: 'マイページ' };
 const displayName = profile.full_name?.trim() || '担当者';
-const postLink = (kind: 'listings' | 'wanted', item: { id: string; status: string }) =>
-  ['draft', 'rejected'].includes(item.status)
-    ? `/account/${kind}/${item.id}/edit`
-    : item.status === 'published'
-      ? `/cases/${item.id}?type=${kind === 'listings' ? 'listing' : 'wanted'}`
-      : `/account/${kind}`;
+const INQUIRY_STATUS: Record<string, string> = {
+  new: '運営が確認中',
+  in_mediation: '条件調整中',
+  agreed: '合意済み',
+  matched: '成約',
+  declined: '見送り',
+};
+const WANTED_STATUS: Record<string, string> = {
+  draft: '下書き',
+  pending_review: '運営が確認中',
+  published: '運営が探索中',
+  reserved: '保留',
+  closed: '終了',
+  rejected: '差し戻し',
+};
+const listingLink = (item: { id: string; status: string }) =>
+  ['draft', 'rejected', 'pending_review'].includes(item.status) ? `/account/listings/${item.id}/edit` : '/account/listings';
+const formatDate = (iso: string) =>
+  new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric', timeZone: 'Asia/Tokyo' }).format(new Date(iso));
+const excerpt = (text: string) => (text.length > 60 ? `${text.slice(0, 60)}…` : text);
 ---
 
-<AccountLayout metadata={metadata} title="マイページ" subtitle={`${displayName} さん`}>
+<AccountLayout metadata={metadata} title="何をしますか" subtitle={`${displayName} さん`}>
   {
     loadFailed && (
       <p role="alert" class="border-l-2 border-danger p-4 mb-6 text-sm">
@@ -71,162 +107,157 @@ const postLink = (kind: 'listings' | 'wanted', item: { id: string; status: strin
       </p>
     )
   }
-  <div class="account-start">
-    <div>
-      <h2>機器を出品する</h2><p>機器の状態や希望価格を入力し、運営の審査に提出します。</p><a
-        href="/account/listings/new"
-        class="cm-btn-primary">売りたい機器を登録</a>
-    </div>
-    <div>
-      <h2>購入希望を伝える</h2><p>探している機種・予算・導入時期を登録できます。</p><a
-        href="/account/wanted/new"
-        class="cm-btn-secondary">買いたい条件を登録</a>
-    </div>
+  <div class="account-choice">
+    <a href="/account/listings/new">
+      <strong>出品する</strong>
+      <span>写真と6項目を入れて申し込みます。運営が確認してから公開します。</span>
+      <span class="cm-btn-primary account-choice-btn">出品を始める</span>
+    </a>
+    <a href="/cases?view=active">
+      <strong>在庫を探す</strong>
+      <span>気になる機器があれば運営に問い合わせます。探す方は無料です。</span>
+      <span class="cm-btn-secondary account-choice-btn">在庫を見る</span>
+    </a>
   </div>
-  <nav class="account-activity" aria-label="取引の確認">
-    <a href="/account/threads"
-      ><span>メッセージ</span><strong>{loadFailed ? '—' : `${threadsCount}件のやり取り`}</strong><span
-        aria-hidden="true">→</span
-      ></a
-    >
-    <a href="/account/approaches"
-      ><span>送った関心・提案</span><strong>{loadFailed ? '—' : `${approachesCount}件`}</strong><span aria-hidden="true"
-        >→</span
-      ></a
-    >
-    <a href="/account/deals"><span>契約・請求</span><strong>内容を確認</strong><span aria-hidden="true">→</span></a>
-  </nav>
-  <div class="account-posts">
-    <section>
-      <header><h2>売りたい機器</h2><a href="/account/listings">一覧を見る →</a></header>
-      <ul>
-        {
-          listings.map((item) => (
+
+  <section class="account-block" aria-labelledby="notice-heading">
+    <h2 id="notice-heading">運営からの連絡</h2>
+    {
+      notices.length ? (
+        <ul>
+          {notices.map((n) => (
             <li>
-              <a href={postLink('listings', item)}>
-                <>
-                  <span>
-                    {item.maker} {item.model}
-                  </span>
-                  <span class="account-post-status">{POST_STATUS_LABELS[item.status] ?? item.status}</span>
-                </>
+              <a href={`/account/threads/${n.thread_id}`}>
+                <span>{excerpt(n.body)}</span>
+                <span class="account-meta">{formatDate(n.created_at)}</span>
               </a>
             </li>
-          ))
-        }
-      </ul>
+          ))}
+        </ul>
+      ) : (
+        !loadFailed && <p class="account-empty">運営からの連絡はまだありません。連絡はメールでも届き、ログインしなくても読めます。</p>
+      )
+    }
+  </section>
+
+  <div class="account-lists">
+    <section class="account-block" aria-labelledby="listing-heading">
+      <header><h2 id="listing-heading">出品した機器</h2><a href="/account/listings">すべて見る →</a></header>
       {
-        !listings.length && !loadFailed && (
-          <p class="account-empty">まだ出品はありません。「売りたい機器を登録」から下書きを保存できます。</p>
+        listings.length ? (
+          <ul>
+            {listings.map((item) => (
+              <li>
+                <a href={listingLink(item)}>
+                  <span>{item.maker} {item.model}</span>
+                  <span class="account-meta">{item.status === 'pending_review' ? '運営が確認中' : (POST_STATUS_LABELS[item.status] ?? item.status)}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !loadFailed && <p class="account-empty">まだ出品はありません。</p>
         )
       }
     </section>
-    <section>
-      <header><h2>買いたい条件</h2><a href="/account/wanted">一覧を見る →</a></header>
-      <ul>
-        {
-          wanted.map((item) => (
-            <li>
-              <a href={postLink('wanted', item)}>
-                <>
-                  <span>{[item.maker, item.model].filter(Boolean).join(' ') || categoryName(item.category_slug)}</span>
-                  <span class="account-post-status">{POST_STATUS_LABELS[item.status] ?? item.status}</span>
-                </>
-              </a>
-            </li>
-          ))
-        }
-      </ul>
+    <section class="account-block" aria-labelledby="inquiry-heading">
+      <header><h2 id="inquiry-heading">問い合わせた機器</h2></header>
       {
-        !wanted.length && !loadFailed && (
-          <p class="account-empty">まだ購入希望はありません。機種が決まっていない場合は、カテゴリから登録できます。</p>
+        inquiries.length || wanted.length ? (
+          <ul>
+            {inquiries.map((item) => (
+              <li>
+                <a href="/account/threads">
+                  <span>{[item.listing?.maker, item.listing?.model].filter(Boolean).join(' ') || '出品中の機器'}</span>
+                  <span class="account-meta">{INQUIRY_STATUS[item.status] ?? item.status}</span>
+                </a>
+              </li>
+            ))}
+            {wanted.map((item) => (
+              <li>
+                <a href="/account/wanted">
+                  <span>探している機器：{[item.maker, item.model].filter(Boolean).join(' ') || categoryName(item.category_slug)}</span>
+                  <span class="account-meta">{WANTED_STATUS[item.status] ?? item.status}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          !loadFailed && (
+            <p class="account-empty">
+              まだ問い合わせはありません。在庫で見つからないときは<a href="/contact/buy">探している機器を運営に伝える</a>こともできます。
+            </p>
+          )
         )
       }
     </section>
   </div>
-  <p class="account-help">投稿や取引でお困りの場合は、<a href="/contact">運営に相談する</a></p>
+
+  <p class="account-help">
+    契約と請求は<a href="/account/deals">契約・請求</a>で確認できます。困ったときは<a href="/contact">運営に相談する</a>
+  </p>
   {
     profile.role === 'admin' && (
       <p class="mt-6">
-        <a href="/admin" class="cm-link text-sm">
-          運営管理画面へ →
-        </a>
+        <a href="/admin" class="cm-link text-sm">運営管理画面へ →</a>
       </p>
     )
   }
 </AccountLayout>
 <style>
-  .account-start {
+  .account-choice {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 32px;
-    border-top: 1px solid var(--line);
-    padding-top: 24px;
+    gap: 20px;
+    margin-bottom: 40px;
   }
-  .account-start h2 {
-    font-size: 18px;
+  .account-choice a {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 28px;
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .account-choice a:hover {
+    border-color: var(--plum-soft);
+  }
+  .account-choice strong {
+    font-size: 22px;
     font-weight: 700;
+    color: var(--plum);
   }
-  .account-start p {
-    margin: 12px 0 20px;
+  .account-choice span {
     font-size: 14px;
     line-height: 1.8;
     color: var(--plum-soft);
   }
-  .account-activity {
-    margin: 32px 0 40px;
-    border-top: 1px solid var(--line);
-    border-bottom: 1px solid var(--line);
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .account-choice .account-choice-btn {
+    align-self: flex-start;
+    margin-top: 8px;
   }
-  .account-activity a {
-    padding: 20px;
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 8px;
-    font-size: 13px;
-  }
-  .account-activity a + a {
-    border-left: 1px solid var(--line);
-  }
-  .account-activity a:hover {
-    background: var(--blush);
-  }
-  .account-activity strong {
-    grid-row: 2;
-    font-weight: 500;
-    font-size: 15px;
-  }
-  .account-activity span:last-child {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-    align-self: center;
-  }
-  .account-posts {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
-  }
-  .account-posts section {
+  .account-block {
+    margin-bottom: 36px;
     min-width: 0;
   }
-  .account-posts header {
+  .account-block header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 16px;
-    margin-bottom: 12px;
   }
-  .account-posts h2 {
+  .account-block h2 {
     font-size: 18px;
     font-weight: 700;
+    margin-bottom: 12px;
   }
-  .account-posts header a {
+  .account-block header a {
     font-size: 13px;
     color: var(--rose-deep);
+    margin-bottom: 12px;
   }
-  .account-posts li a {
+  .account-block li a {
     display: flex;
     justify-content: space-between;
     gap: 20px;
@@ -234,13 +265,21 @@ const postLink = (kind: 'listings' | 'wanted', item: { id: string; status: strin
     border-bottom: 1px solid var(--line);
     font-size: 14px;
   }
-  .account-posts li a:hover {
+  .account-block li:first-child a {
+    border-top: 1px solid var(--line);
+  }
+  .account-block li a:hover {
     text-decoration: underline;
   }
-  .account-post-status {
+  .account-meta {
     color: var(--plum-soft);
     flex-shrink: 0;
     font-size: 12px;
+  }
+  .account-lists {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
   }
   .account-empty {
     padding: 20px 0;
@@ -249,33 +288,25 @@ const postLink = (kind: 'listings' | 'wanted', item: { id: string; status: strin
     line-height: 1.8;
     color: var(--plum-soft);
   }
+  .account-empty a,
+  .account-help a {
+    color: var(--rose-deep);
+    text-decoration: underline;
+  }
   .account-help {
     font-size: 14px;
     color: var(--plum-soft);
     border-top: 1px solid var(--line);
     padding-top: 24px;
-    margin-top: 40px;
-  }
-  .account-help a {
-    color: var(--rose-deep);
-    text-decoration: underline;
+    margin-top: 8px;
   }
   @media (max-width: 639px) {
-    .account-start,
-    .account-posts,
-    .account-activity {
+    .account-choice,
+    .account-lists {
       grid-template-columns: 1fr;
     }
-    .account-start > div + div {
-      border-top: 1px solid var(--line);
-      padding-top: 24px;
-    }
-    .account-activity a {
-      padding: 16px 0;
-    }
-    .account-activity a + a {
-      border-left: 0;
-      border-top: 1px solid var(--line);
+    .account-choice a {
+      padding: 20px;
     }
   }
 </style>
