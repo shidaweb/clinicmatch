@@ -1,0 +1,160 @@
+---
+export const prerender = false;
+import AdminLayout from '~/layouts/AdminLayout.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { STAGES, STAGE_LABELS, listingStage, machineName } from '~/lib/admin-equipment';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+
+const admin = createSupabaseAdminClient(Astro.locals as never);
+const [listingsRes, approachesRes, threadsRes, agreementsRes] = await Promise.all([
+  admin
+    .from('listings')
+    .select('id, maker, model, status, asking_price, location_prefecture, location_city, created_at')
+    .is('archived_at', null)
+    .neq('status', 'draft')
+    .order('created_at', { ascending: false })
+    .limit(300),
+  admin.from('approaches').select('listing_id').not('listing_id', 'is', null),
+  admin.from('threads').select('listing_id, kind').not('listing_id', 'is', null),
+  admin.from('mediation_agreements').select('id, listing_id, status').not('listing_id', 'is', null),
+]);
+const agreementIds = (agreementsRes.data ?? []).map((a) => a.id);
+const { data: deals } = agreementIds.length
+  ? await admin.from('deals').select('mediation_agreement_id, status').in('mediation_agreement_id', agreementIds)
+  : { data: [] as { mediation_agreement_id: string; status: string }[] };
+
+const countBy = <T,>(rows: T[] | null, key: (r: T) => string | null) => {
+  const m = new Map<string, number>();
+  for (const r of rows ?? []) {
+    const k = key(r);
+    if (k) m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+};
+const approachCount = countBy(approachesRes.data, (r) => r.listing_id);
+const mediation = countBy(
+  (threadsRes.data ?? []).filter((t) => t.kind === 'mediation'),
+  (r) => r.listing_id
+);
+const agreementByListing = new Map((agreementsRes.data ?? []).filter((a) => a.status !== 'cancelled').map((a) => [a.listing_id, a.id]));
+const doneAgreements = new Set((deals ?? []).filter((d) => ['completed', 'delivered'].includes(d.status)).map((d) => d.mediation_agreement_id));
+
+const rows = (listingsRes.data ?? []).map((l) => {
+  const agreementId = agreementByListing.get(l.id);
+  return {
+    ...l,
+    inquiries: approachCount.get(l.id) ?? 0,
+    stage: listingStage({
+      status: l.status,
+      approachCount: approachCount.get(l.id) ?? 0,
+      hasMediationThread: mediation.has(l.id),
+      hasAgreement: Boolean(agreementId),
+      dealDone: Boolean(agreementId && doneAgreements.has(agreementId)),
+    }),
+  };
+});
+const current = Astro.url.searchParams.get('stage') ?? '';
+const shown = current ? rows.filter((r) => r.stage === current) : rows.filter((r) => r.stage !== 'done');
+const tabs = [{ key: '', label: '進行中すべて' }, ...STAGES, { key: 'rejected', label: '差し戻し' }];
+const count = (key: string) => (key ? rows.filter((r) => r.stage === key).length : rows.filter((r) => r.stage !== 'done').length);
+const yen = (v: number | null) => (v ? `${v.toLocaleString('ja-JP')}円` : '価格未設定');
+---
+
+<AdminLayout title="機器" subtitle="機器1台ごとに、確認から成約・精算までを1ページで進めます。" metadata={{ title: '機器｜運営管理' }} maxWidth="6xl">
+  {listingsRes.error && <p role="alert" class="crm-warning mb-4">機器を取得できませんでした。</p>}
+  <nav class="eq-tabs" aria-label="段階で絞り込む">
+    {
+      tabs.map((t) => (
+        <a href={t.key ? `/admin/equipment?stage=${t.key}` : '/admin/equipment'} aria-current={current === t.key ? 'page' : undefined}>
+          {t.label} <span>{count(t.key)}</span>
+        </a>
+      ))
+    }
+  </nav>
+  {
+    shown.length ? (
+      <ul class="eq-list">
+        {shown.map((r) => (
+          <li>
+            <a href={`/admin/equipment/${r.id}`}>
+              <span class="eq-stage">{STAGE_LABELS[r.stage] ?? r.stage}</span>
+              <strong>{machineName(r)}</strong>
+              <span>{yen(r.asking_price)}</span>
+              <span>{r.location_prefecture}{r.location_city}</span>
+              <span>{r.inquiries ? `問い合わせ ${r.inquiries}件` : ''}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p class="eq-empty">この段階の機器はありません。</p>
+    )
+  }
+</AdminLayout>
+
+<style>
+  .eq-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .eq-tabs a {
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+    background: var(--ivory);
+  }
+  .eq-tabs a[aria-current] {
+    background: var(--plum);
+    border-color: var(--plum);
+    color: #fff;
+  }
+  .eq-list {
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .eq-list li + li {
+    border-top: 1px solid var(--line);
+  }
+  .eq-list a {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr) 130px 160px 110px;
+    gap: 16px;
+    align-items: center;
+    padding: 14px 20px;
+    font-size: 14px;
+  }
+  .eq-list a:hover {
+    background: var(--cream);
+  }
+  .eq-list a > span {
+    color: var(--plum-soft);
+    font-size: 13px;
+  }
+  .eq-list .eq-stage {
+    justify-self: start;
+    border: 1px solid var(--plum);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 12px;
+    color: var(--plum);
+  }
+  .eq-empty {
+    padding: 32px 0;
+    color: var(--plum-soft);
+  }
+  @media (max-width: 767px) {
+    .eq-list a {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .eq-list a > span:nth-child(n + 4) {
+      display: none;
+    }
+  }
+</style>

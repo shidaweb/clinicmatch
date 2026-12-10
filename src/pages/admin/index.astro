@@ -1,15 +1,231 @@
 ---
 export const prerender = false;
 import AdminLayout from '~/layouts/AdminLayout.astro';
-import CrmDashboard from '~/components/admin/CrmDashboard.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
-import { loadCrm } from '~/lib/crm';
+import { machineName, waitingLabel } from '~/lib/admin-equipment';
+
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
-const data = await loadCrm(createSupabaseAdminClient(Astro.locals as never));
+
+type Todo = { kind: 'reply' | 'check' | 'contract'; label: string; title: string; detail: string; since: string; href: string };
+
+const admin = createSupabaseAdminClient(Astro.locals as never);
+const [listingsRes, approachesRes, threadsRes, consultRes, wantedRes, orgsRes, invoicesRes] = await Promise.all([
+  admin.from('listings').select('id, maker, model, created_at').eq('status', 'pending_review'),
+  admin
+    .from('approaches')
+    .select('id, listing_id, message, created_at, listing:listings(maker, model)')
+    .eq('status', 'new')
+    .eq('kind', 'interest'),
+  admin.from('threads').select('id, listing_id, listing:listings(maker, model)').eq('status', 'open'),
+  admin.from('consultations').select('id, topic, contact_name, created_at').eq('status', 'new'),
+  admin.from('wanted_requests').select('id, maker, model, category_slug, created_at').eq('status', 'pending_review'),
+  admin
+    .from('organizations')
+    .select('id, name, created_at')
+    .is('verified_at', null)
+    .gte('created_at', new Date(Date.now() - 60 * 86_400_000).toISOString()),
+  admin.from('commission_invoices').select('id, amount, issued_at').eq('status', 'issued'),
+]);
+
+const issues = [listingsRes, approachesRes, threadsRes, consultRes, wantedRes, orgsRes, invoicesRes].filter((r) => r.error);
+const todos: Todo[] = [];
+const excerpt = (text: unknown) => {
+  const s = typeof text === 'string' ? text.trim() : '';
+  return s.length > 50 ? `${s.slice(0, 50)}…` : s;
+};
+type Embedded = { maker: string | null; model: string | null } | null;
+
+for (const l of listingsRes.data ?? []) {
+  todos.push({ kind: 'check', label: '出品の確認', title: machineName(l), detail: '新しい申し込み', since: l.created_at, href: `/admin/equipment/${l.id}` });
+}
+for (const a of approachesRes.data ?? []) {
+  todos.push({
+    kind: 'reply',
+    label: '新しい問い合わせ',
+    title: machineName(a.listing as unknown as Embedded),
+    detail: excerpt(a.message) || '買い手から問い合わせ',
+    since: a.created_at,
+    href: a.listing_id ? `/admin/equipment/${a.listing_id}` : '/admin/approaches',
+  });
+}
+const threads = threadsRes.data ?? [];
+if (threads.length) {
+  const { data: msgs } = await admin
+    .from('messages')
+    .select('thread_id, sender_type, body, created_at')
+    .in(
+      'thread_id',
+      threads.map((t) => t.id)
+    )
+    .order('created_at', { ascending: false });
+  const latest = new Map<string, { sender_type: string; body: string; created_at: string }>();
+  for (const m of msgs ?? []) if (!latest.has(m.thread_id)) latest.set(m.thread_id, m);
+  for (const t of threads) {
+    const m = latest.get(t.id);
+    if (!m || m.sender_type === 'operator') continue;
+    todos.push({
+      kind: 'reply',
+      label: m.sender_type === 'seller' ? '出品者から返信' : '買い手から返信',
+      title: machineName(t.listing as unknown as Embedded),
+      detail: excerpt(m.body),
+      since: m.created_at,
+      href: t.listing_id ? `/admin/equipment/${t.listing_id}?thread=${t.id}` : `/admin/threads/${t.id}`,
+    });
+  }
+}
+const TOPIC: Record<string, string> = { sell: '売りたい', buy: '買いたい', other: 'その他' };
+for (const c of consultRes.data ?? []) {
+  todos.push({ kind: 'reply', label: '相談フォーム', title: `${TOPIC[c.topic] ?? ''}の相談`, detail: c.contact_name ?? '', since: c.created_at, href: `/admin/crm/consultations/${c.id}` });
+}
+for (const w of wantedRes.data ?? []) {
+  todos.push({ kind: 'check', label: '探している機器', title: machineName(w) === '機器名未入力' ? w.category_slug : machineName(w), detail: '内容を確認', since: w.created_at, href: `/admin/crm/wanted_requests/${w.id}` });
+}
+for (const o of orgsRes.data ?? []) {
+  todos.push({ kind: 'check', label: '会員の確認', title: o.name, detail: '法人番号・保険医療機関コードを確認', since: o.created_at, href: '/admin/members' });
+}
+for (const i of invoicesRes.data ?? []) {
+  todos.push({ kind: 'contract', label: '入金の確認', title: `請求額 ${i.amount.toLocaleString('ja-JP')}円`, detail: '仲介手数料の請求書を送付済み', since: i.issued_at, href: '/admin/deals' });
+}
+todos.sort((a, b) => new Date(a.since).getTime() - new Date(b.since).getTime());
+
+const FILTERS = [
+  { key: '', label: 'すべて' },
+  { key: 'reply', label: '返信' },
+  { key: 'check', label: '確認' },
+  { key: 'contract', label: '契約・精算' },
+] as const;
+const filter = Astro.url.searchParams.get('type') ?? '';
+const shown = filter ? todos.filter((t) => t.kind === filter) : todos;
+const count = (key: string) => (key ? todos.filter((t) => t.kind === key).length : todos.length);
 ---
 
-<AdminLayout title="今日の対応" metadata={{ title: '運営管理' }} maxWidth="6xl">
-  <CrmDashboard data={data} todayOnly={true} />
+<AdminLayout title="やること" subtitle="運営が返事・確認をすべきものだけを、待たせている時間の長い順に並べています。" metadata={{ title: '運営管理' }} maxWidth="5xl">
+  {
+    issues.length > 0 && (
+      <p role="alert" class="crm-warning mb-4">一部の情報を取得できませんでした。件数が足りない可能性があります。</p>
+    )
+  }
+  <nav class="todo-filters" aria-label="種類で絞り込む">
+    {
+      FILTERS.map((f) => (
+        <a href={f.key ? `/admin?type=${f.key}` : '/admin'} aria-current={filter === f.key ? 'page' : undefined}>
+          {f.label} {count(f.key)}
+        </a>
+      ))
+    }
+  </nav>
+  {
+    shown.length ? (
+      <ul class="todo-list">
+        {shown.map((t) => (
+          <li>
+            <a href={t.href}>
+              <span class="todo-label">{t.label}</span>
+              <span class="todo-main">
+                <strong>{t.title}</strong>
+                {t.detail && <span>{t.detail}</span>}
+              </span>
+              <span class="todo-wait">{waitingLabel(t.since)}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p class="todo-empty">いま運営がやることはありません。</p>
+    )
+  }
+  <p class="todo-note">
+    返事や確認をすると一覧から消えます。相手の返事待ちのものは出ません。以前の一覧は <a href="/admin/crm">全案件</a> から見られます。
+  </p>
 </AdminLayout>
+
+<style>
+  .todo-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .todo-filters a {
+    padding: 6px 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 13px;
+    background: var(--ivory);
+  }
+  .todo-filters a[aria-current] {
+    background: var(--plum);
+    border-color: var(--plum);
+    color: #fff;
+  }
+  .todo-list {
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .todo-list li + li {
+    border-top: 1px solid var(--line);
+  }
+  .todo-list a {
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr) 100px 16px;
+    gap: 16px;
+    align-items: center;
+    padding: 16px 20px;
+    font-size: 14px;
+  }
+  .todo-list a:hover {
+    background: var(--cream);
+  }
+  .todo-label {
+    justify-self: start;
+    border: 1px solid var(--plum);
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 12px;
+  }
+  .todo-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .todo-main span {
+    color: var(--plum-soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .todo-wait {
+    font-size: 13px;
+    color: var(--plum-soft);
+  }
+  .todo-empty,
+  .todo-note {
+    font-size: 14px;
+    color: var(--plum-soft);
+  }
+  .todo-empty {
+    padding: 32px 0;
+  }
+  .todo-note {
+    margin-top: 16px;
+  }
+  .todo-note a {
+    text-decoration: underline;
+  }
+  @media (max-width: 639px) {
+    .todo-list a {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .todo-label {
+      grid-column: 1 / -1;
+    }
+    .todo-list a > span:last-child {
+      display: none;
+    }
+  }
+</style>

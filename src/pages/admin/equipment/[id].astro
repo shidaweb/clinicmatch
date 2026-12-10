@@ -1,0 +1,437 @@
+---
+export const prerender = false;
+import AdminLayout from '~/layouts/AdminLayout.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { STAGES, listingStage, machineName } from '~/lib/admin-equipment';
+import { POST_STATUS_LABELS } from '~/lib/marketplace';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+
+const { id } = Astro.params;
+if (!id) return Astro.redirect('/admin/equipment');
+const admin = createSupabaseAdminClient(Astro.locals as never);
+
+const { data: listing } = await admin.from('listings').select('*').eq('id', id).maybeSingle();
+if (!listing) return Astro.redirect('/admin/equipment');
+
+const [sellerRes, approachesRes, threadsRes, agreementsRes] = await Promise.all([
+  admin.from('organizations').select('name, corporate_number, verified_at').eq('id', listing.seller_org_id).maybeSingle(),
+  admin
+    .from('approaches')
+    .select('id, from_org_id, message, status, created_at')
+    .eq('listing_id', id)
+    .order('created_at', { ascending: true }),
+  admin
+    .from('threads')
+    .select('id, kind, approach_id, buyer_org_id, contact_disclosed, status, created_at')
+    .eq('listing_id', id)
+    .order('created_at', { ascending: true }),
+  admin.from('mediation_agreements').select('id, status, commission_rate, signed_at').eq('listing_id', id),
+]);
+const approaches = approachesRes.data ?? [];
+const threads = threadsRes.data ?? [];
+const agreements = (agreementsRes.data ?? []).filter((a) => a.status !== 'cancelled');
+
+const buyerOrgIds = [...new Set([...approaches.map((a) => a.from_org_id), ...threads.map((t) => t.buyer_org_id)])];
+const { data: buyerOrgs } = buyerOrgIds.length
+  ? await admin.from('organizations').select('id, name').in('id', buyerOrgIds)
+  : { data: [] as { id: string; name: string }[] };
+const orgName = (orgId: string) => buyerOrgs?.find((o) => o.id === orgId)?.name ?? '買い手';
+
+const agreementIds = agreements.map((a) => a.id);
+const { data: deals } = agreementIds.length
+  ? await admin.from('deals').select('id, status, contract_status, agreed_price, concluded_at').in('mediation_agreement_id', agreementIds)
+  : { data: [] as { id: string; status: string; contract_status: string; agreed_price: number | null; concluded_at: string | null }[] };
+const dealIds = (deals ?? []).map((d) => d.id);
+const { data: invoices } = dealIds.length
+  ? await admin.from('commission_invoices').select('id, amount, status, issued_at, paid_at').in('deal_id', dealIds)
+  : { data: [] as { id: string; amount: number; status: string; issued_at: string; paid_at: string | null }[] };
+
+const threadIds = threads.map((t) => t.id);
+const { data: messages } = threadIds.length
+  ? await admin
+      .from('messages')
+      .select('id, thread_id, sender_type, body, visible_to, created_at')
+      .in('thread_id', threadIds)
+      .order('created_at', { ascending: true })
+  : { data: [] as { id: string; thread_id: string; sender_type: string; body: string; visible_to: string; created_at: string }[] };
+
+const selectedId = Astro.url.searchParams.get('thread') ?? threads.at(-1)?.id ?? null;
+const selected = threads.find((t) => t.id === selectedId) ?? null;
+const threadMessages = (messages ?? []).filter((m) => m.thread_id === selected?.id);
+const sellerSide = threadMessages.filter((m) => m.sender_type === 'seller' || (m.sender_type === 'operator' && m.visible_to !== 'buyer_side'));
+const buyerSide = threadMessages.filter((m) => m.sender_type === 'buyer' || (m.sender_type === 'operator' && m.visible_to !== 'seller_side'));
+const unanswered = (threadId: string) => {
+  const last = (messages ?? []).filter((m) => m.thread_id === threadId).at(-1);
+  return Boolean(last && last.sender_type !== 'operator');
+};
+const approachesWithoutThread = approaches.filter((a) => !threads.some((t) => t.approach_id === a.id));
+
+const stage = listingStage({
+  status: listing.status,
+  approachCount: approaches.length,
+  hasMediationThread: threads.some((t) => t.kind === 'mediation'),
+  hasAgreement: agreements.length > 0,
+  dealDone: (deals ?? []).some((d) => ['completed', 'delivered'].includes(d.status)),
+});
+const stageIndex = STAGES.findIndex((s) => s.key === stage);
+
+const signedAgreement = agreements.find((a) => a.status === 'signed');
+const primary =
+  stage === 'review'
+    ? { label: '内容を確認して公開・差し戻す', href: `/admin/crm/listings/${id}` }
+    : stage === 'negotiating' && !agreements.length
+      ? { label: '仲介契約を作る', href: '/admin/agreements' }
+      : signedAgreement && !(deals ?? []).length
+        ? { label: '売買契約を作る', href: '/admin/deals' }
+        : (deals ?? []).length && !(invoices ?? []).some((i) => i.status === 'paid')
+          ? { label: '売買・請求を進める', href: '/admin/deals' }
+          : null;
+
+const yen = (v: number | null | undefined) => (v ? `${v.toLocaleString('ja-JP')}円` : '—');
+const when = (iso: string | null | undefined) =>
+  iso
+    ? new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+    : '—';
+const AGREEMENT_STATUS: Record<string, string> = { draft: '作成中', sent: '送付済み', signed: '締結済み' };
+const DEAL_STATUS: Record<string, string> = { negotiating: '調整中', contracted: '契約済み', delivered: '引き渡し済み', completed: '完了' };
+const INVOICE_STATUS: Record<string, string> = { issued: '請求済み・入金待ち', paid: '入金済み', void: '取消' };
+---
+
+<AdminLayout title={machineName(listing)} metadata={{ title: `${machineName(listing)}｜運営管理` }} maxWidth="6xl">
+  <a href="/admin" class="cm-link text-sm">← やること</a>
+  <div class="eq-head">
+    <p>
+      希望価格 {yen(listing.asking_price)} ・ {listing.location_prefecture}{listing.location_city} ・ 出品者：{sellerRes.data?.name ?? '—'}
+      （{sellerRes.data?.verified_at ? '確認済み' : '未確認'}） ・ {POST_STATUS_LABELS[listing.status] ?? listing.status}
+    </p>
+    {primary && <a href={primary.href} class="cm-btn-primary">{primary.label}</a>}
+  </div>
+
+  <ol class="eq-stages" aria-label="進み具合">
+    {
+      STAGES.map((s, i) => (
+        <li class:list={{ done: i <= stageIndex, now: i === stageIndex }}>
+          {s.label}
+          {i === stageIndex && '（いまここ）'}
+        </li>
+      ))
+    }
+  </ol>
+
+  {
+    approachesWithoutThread.length > 0 && (
+      <section class="eq-card">
+        <h2>まだやり取りを始めていない問い合わせ</h2>
+        <ul class="eq-approaches">
+          {approachesWithoutThread.map((a) => (
+            <li>
+              <span>
+                <strong>{orgName(a.from_org_id)}</strong>（{when(a.created_at)}）
+                <br />
+                {a.message || '（メッセージなし）'}
+              </span>
+              <button type="button" class="cm-btn-secondary text-sm" data-start-approach={a.id}>
+                やり取りを始める
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  }
+
+  {
+    threads.length > 0 ? (
+      <section class="eq-card">
+        <nav class="eq-buyers" aria-label="買い手を選ぶ">
+          {threads.map((t) => (
+            <a href={`/admin/equipment/${id}?thread=${t.id}`} aria-current={t.id === selected?.id ? 'page' : undefined}>
+              {orgName(t.buyer_org_id)}
+              {unanswered(t.id) && <span class="eq-dot" aria-label="未返信">●</span>}
+            </a>
+          ))}
+        </nav>
+        {selected && (
+          <div class="eq-columns">
+            <div>
+              <h2>出品者とのやり取り</h2>
+              <ul class="eq-messages">
+                {sellerSide.map((m) => (
+                  <li class:list={{ op: m.sender_type === 'operator' }}>
+                    <p>{m.body}</p>
+                    <span>{m.sender_type === 'operator' ? '運営' : '出品者'} ・ {when(m.created_at)}</span>
+                  </li>
+                ))}
+                {!sellerSide.length && <li class="eq-none">まだやり取りはありません</li>}
+              </ul>
+              <form class="eq-send" data-thread={selected.id} data-visible="seller_side">
+                <textarea name="body" rows="3" aria-label="出品者への返信" placeholder="出品者に送る（メールで本文まで届きます）" required></textarea>
+                <button type="submit" class="cm-btn-secondary text-sm">出品者に送る</button>
+              </form>
+            </div>
+            <div>
+              <h2>{orgName(selected.buyer_org_id)}とのやり取り</h2>
+              <ul class="eq-messages">
+                {buyerSide.map((m) => (
+                  <li class:list={{ op: m.sender_type === 'operator' }}>
+                    <p>{m.body}</p>
+                    <span>{m.sender_type === 'operator' ? '運営' : '買い手'} ・ {when(m.created_at)}</span>
+                  </li>
+                ))}
+                {!buyerSide.length && <li class="eq-none">まだやり取りはありません</li>}
+              </ul>
+              <form class="eq-send" data-thread={selected.id} data-visible="buyer_side">
+                <textarea name="body" rows="3" aria-label="買い手への返信" placeholder="買い手に送る（メールで本文まで届きます）" required></textarea>
+                <button type="submit" class="cm-btn-secondary text-sm">買い手に送る</button>
+              </form>
+            </div>
+          </div>
+        )}
+        {selected && (
+          <p class="eq-foot">
+            {selected.contact_disclosed ? '連絡先は開示済みです。' : <a href={`/admin/threads/${selected.id}`}>合意したら連絡先を開示する →</a>}
+          </p>
+        )}
+      </section>
+    ) : (
+      approachesWithoutThread.length === 0 && <p class="eq-none">まだ問い合わせはありません。</p>
+    )
+  }
+
+  <div class="eq-summary">
+    <section class="eq-card">
+      <h2>契約</h2>
+      {agreements.length ? (
+        agreements.map((a) => (
+          <p>
+            仲介契約（{Math.round(Number(a.commission_rate) * 1000) / 10}%）：{AGREEMENT_STATUS[a.status] ?? a.status}
+            {a.signed_at && ` ${when(a.signed_at)}`}
+          </p>
+        ))
+      ) : (
+        <p class="eq-none">仲介契約はまだありません</p>
+      )}
+      {(deals ?? []).map((d) => (
+        <p>売買契約：{DEAL_STATUS[d.status] ?? d.status}（{yen(d.agreed_price)}）</p>
+      ))}
+      <a href="/admin/agreements" class="cm-link text-sm">仲介契約の画面へ</a>
+    </section>
+    <section class="eq-card">
+      <h2>精算</h2>
+      {(invoices ?? []).length ? (
+        (invoices ?? []).map((i) => (
+          <p>
+            仲介手数料 {yen(i.amount)}：{INVOICE_STATUS[i.status] ?? i.status}
+          </p>
+        ))
+      ) : (
+        <p class="eq-none">成約すると仲介手数料の請求書を作ります</p>
+      )}
+      <a href="/admin/deals" class="cm-link text-sm">売買・請求の画面へ</a>
+    </section>
+    <section class="eq-card">
+      <h2>メモ・履歴</h2>
+      <p class="eq-none">内部メモと対応履歴は出品者には見えません。</p>
+      <a href={`/admin/crm/listings/${id}`} class="cm-link text-sm">出品の詳細・メモを開く</a>
+    </section>
+  </div>
+</AdminLayout>
+
+<script>
+  document.querySelectorAll<HTMLFormElement>('form.eq-send').forEach((form) => {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = form.querySelector('button');
+      const body = (form.elements.namedItem('body') as HTMLTextAreaElement).value.trim();
+      if (!body || !button) return;
+      button.disabled = true;
+      const res = await fetch(`/api/threads/${form.dataset.thread}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ body, visible_to: form.dataset.visible }),
+      });
+      if (res.ok) window.location.reload();
+      else {
+        button.disabled = false;
+        const json = await res.json().catch(() => ({}));
+        alert(json.error ?? '送信できませんでした');
+      }
+    });
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-start-approach]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      const res = await fetch('/api/admin/threads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approach_id: button.dataset.startApproach }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.thread_id) window.location.search = `?thread=${json.thread_id}`;
+      else {
+        button.disabled = false;
+        alert(json.error ?? 'やり取りを始められませんでした');
+      }
+    });
+  });
+</script>
+
+<style>
+  .eq-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin: 12px 0 20px;
+    font-size: 14px;
+    color: var(--plum-soft);
+  }
+  .eq-stages {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    color: var(--plum-soft);
+  }
+  .eq-stages li {
+    border-top: 3px solid var(--line);
+    padding-top: 6px;
+  }
+  .eq-stages li.done {
+    border-top-color: var(--plum);
+    color: var(--plum);
+  }
+  .eq-stages li.now {
+    font-weight: 700;
+  }
+  .eq-card {
+    background: var(--ivory);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin-bottom: 20px;
+    font-size: 14px;
+  }
+  .eq-card h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+  .eq-card p + p {
+    margin-top: 4px;
+  }
+  .eq-approaches li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .eq-buyers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+  .eq-buyers a {
+    padding: 0 0 10px;
+    color: var(--plum-soft);
+  }
+  .eq-buyers a[aria-current] {
+    color: var(--plum);
+    font-weight: 700;
+    border-bottom: 2px solid var(--plum);
+  }
+  .eq-dot {
+    color: var(--rose-deep);
+    margin-left: 4px;
+    font-size: 10px;
+  }
+  .eq-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .eq-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 420px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+  }
+  .eq-messages li {
+    max-width: 85%;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .eq-messages li.op {
+    align-self: flex-end;
+    background: var(--cream);
+  }
+  .eq-messages p {
+    white-space: pre-wrap;
+    line-height: 1.7;
+  }
+  .eq-messages span {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--plum-soft);
+  }
+  .eq-messages li.eq-none {
+    border: 0;
+    padding: 0;
+  }
+  .eq-send {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .eq-send textarea {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    font: inherit;
+  }
+  .eq-send button {
+    align-self: flex-end;
+  }
+  .eq-foot {
+    margin-top: 16px;
+    font-size: 13px;
+  }
+  .eq-foot a,
+  .eq-card a {
+    text-decoration: underline;
+  }
+  .eq-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .eq-summary .eq-card a {
+    display: inline-block;
+    margin-top: 8px;
+  }
+  .eq-none {
+    color: var(--plum-soft);
+  }
+  @media (max-width: 899px) {
+    .eq-columns,
+    .eq-summary {
+      grid-template-columns: 1fr;
+    }
+    .eq-stages {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+</style>
