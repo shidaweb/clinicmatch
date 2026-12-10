@@ -3,20 +3,24 @@ import { SITE } from 'astrowind:config';
 
 interface Props {
   tone?: 'ink' | 'light';
+  /** 英字の行を出さない（狭い場所用） */
+  compact?: boolean;
   class?: string;
 }
-const { tone = 'ink', class: className = '' } = Astro.props;
+const { tone = 'ink', compact = false, class: className = '' } = Astro.props;
 ---
 
 <span class:list={['cm-logo', `cm-logo--${tone}`, className]}>
-  <!-- 2台（売り手・買い手）をひと筋のビームが結ぶマーク -->
-  <svg class="cm-logo-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-    <rect width="32" height="32" rx="8" class="cm-logo-tile"></rect>
-    <path d="M9 16h14" class="cm-logo-beam"></path>
-    <circle cx="8.5" cy="16" r="3.5" class="cm-logo-node"></circle>
-    <circle cx="23.5" cy="16" r="3.5" class="cm-logo-node"></circle>
+  <!-- 頭文字C と、その中心の赤い点（照準・ここに合う一台） -->
+  <svg class="cm-logo-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <rect width="64" height="64" rx="16" class="cm-logo-tile"></rect>
+    <path d="M44.26 42.28 A16 16 0 1 1 44.26 21.72" class="cm-logo-c"></path>
+    <circle cx="32" cy="32" r="5.5" class="cm-logo-dot"></circle>
   </svg>
-  <span class="cm-logo-word">{SITE?.name}</span>
+  <span class="cm-logo-text">
+    <span class="cm-logo-word">{SITE?.name}</span>
+    {!compact && <span class="cm-logo-en" aria-hidden="true">CLINIC MATCH</span>}
+  </span>
 </span>
 
 <style>
@@ -27,20 +31,34 @@ const { tone = 'ink', class: className = '' } = Astro.props;
     white-space: nowrap;
   }
   .cm-logo-mark {
-    width: 30px;
-    height: 30px;
+    width: 34px;
+    height: 34px;
     flex-shrink: 0;
   }
   .cm-logo-tile {
     fill: var(--ink);
   }
-  .cm-logo-beam {
-    stroke: var(--beam-glow);
-    stroke-width: 2.2;
+  .cm-logo-c {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 6;
     stroke-linecap: round;
   }
-  .cm-logo-node {
-    fill: #fff;
+  .cm-logo-dot {
+    fill: var(--beam);
+  }
+  .cm-logo-text {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .cm-logo-en {
+    font-family: 'Cormorant Garamond', 'Times New Roman', serif;
+    font-weight: 600;
+    font-size: 10.5px;
+    letter-spacing: 0.22em;
+    color: var(--ink-soft);
+    line-height: 1;
   }
   .cm-logo-word {
     font-family: var(--font-jp);
@@ -59,11 +77,11 @@ const { tone = 'ink', class: className = '' } = Astro.props;
   .cm-logo--light .cm-logo-tile {
     fill: #fff;
   }
-  .cm-logo--light .cm-logo-node {
-    fill: var(--ink);
+  .cm-logo--light .cm-logo-c {
+    stroke: var(--ink);
   }
-  .cm-logo--light .cm-logo-beam {
-    stroke: var(--beam);
+  .cm-logo--light .cm-logo-en {
+    color: #9fb4b8;
   }
   .cm-logo--light .cm-logo-word {
     color: #fff;

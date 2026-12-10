@@ -8,6 +8,8 @@ export type RenderEmailOptions = {
   fallbackUrl?: string;
   note?: string;
   preheader?: string;
+  /** そのまま返信できるメール（返信先アドレス付き）なら true */
+  replyable?: boolean;
 };
 
 export function escapeHtml(s: string): string {
@@ -60,7 +62,7 @@ export function renderEmail(opts: RenderEmailOptions): string {
         <td align="center">
           <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;width:100%;background:#FFFFFF;border:1px solid #D9E1DF;border-radius:14px;overflow:hidden;">
             <tr>
-              <td style="padding:22px 28px;border-bottom:1px solid #D9E1DF;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;font-size:18px;font-weight:600;letter-spacing:.02em;color:#0F2A30;">クリニックマッチ</td>
+              <td style="padding:22px 28px;border-bottom:1px solid #D9E1DF;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;font-size:18px;font-weight:600;letter-spacing:.02em;color:#0F2A30;"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px;vertical-align:middle;"><img src="https://clinicmatch.org/email/logo-mark.png" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px;"></td><td style="vertical-align:middle;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;font-size:17px;font-weight:700;color:#0F2A30;line-height:1.2;">クリニックマッチ<br><span style="font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:10px;font-weight:600;letter-spacing:.22em;color:#4A6168;">CLINIC MATCH</span></td></tr></table></td>
             </tr>
             <tr>
               <td style="padding:30px 28px;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;color:#0F2A30;">
@@ -74,7 +76,7 @@ export function renderEmail(opts: RenderEmailOptions): string {
             </tr>
             <tr>
               <td style="padding:18px 28px;background:#0F2A30;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',sans-serif;font-size:11px;line-height:1.7;color:#A9BCBC;">
-                クリニックマッチ ／ あるそら株式会社<br>本メールは送信専用です。ご返信いただいてもお答えできません。
+                クリニックマッチ ／ あるそら株式会社<br>${opts.replyable ? 'このメールにそのまま返信すると、運営に届きます。' : '本メールは送信専用です。ご返信いただいてもお答えできません。'}
               </td>
             </tr>
           </table>

@@ -83,7 +83,7 @@ for (const w of wantedRes.data ?? []) {
   todos.push({ kind: 'check', label: '探している機器', title: machineName(w) === '機器名未入力' ? w.category_slug : machineName(w), detail: '内容を確認', since: w.created_at, href: `/admin/crm/wanted_requests/${w.id}` });
 }
 for (const o of orgsRes.data ?? []) {
-  todos.push({ kind: 'check', label: '会員の確認', title: o.name, detail: '法人番号・保険医療機関コードを確認', since: o.created_at, href: '/admin/members' });
+  todos.push({ kind: 'check', label: '会員の確認', title: o.name, detail: '法人番号・インボイス登録番号を確認', since: o.created_at, href: '/admin/members' });
 }
 for (const i of invoicesRes.data ?? []) {
   todos.push({ kind: 'contract', label: '入金の確認', title: `請求額 ${i.amount.toLocaleString('ja-JP')}円`, detail: '仲介手数料の請求書を送付済み', since: i.issued_at, href: '/admin/deals' });

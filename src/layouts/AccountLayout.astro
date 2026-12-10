@@ -77,8 +77,8 @@ const hasActions = Astro.slots.has('actions');
   }
   .acct-shell {
     display: grid;
-    grid-template-columns: 208px minmax(0, 1fr);
-    gap: 40px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
     align-items: start;
     max-width: 1280px;
     margin: 0 auto;
@@ -95,6 +95,7 @@ const hasActions = Astro.slots.has('actions');
   }
   .acct-body {
     width: 100%;
+    margin-inline: auto;
   }
   .acct-w-lg {
     max-width: 32rem;

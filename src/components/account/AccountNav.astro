@@ -3,24 +3,31 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/account';
 const isHome = path === '/account';
 ---
 
-<nav class="account-nav" aria-label="マイページ">
+<nav class="account-nav" aria-label="マイページ"><div class="account-nav-inner">
   {isHome ? <span aria-current="page">マイページ</span> : <a href="/account">← マイページ</a>}
   <a href="/account/settings" class="account-nav-right" aria-current={path === '/account/settings' ? 'page' : undefined}>設定</a>
   <form method="post" action="/api/auth/logout" class="account-logout">
     <button type="submit">ログアウト</button>
   </form>
-</nav>
+</div></nav>
 <style>
   .account-nav {
-    display: flex;
-    align-items: center;
-    gap: 24px;
     border-bottom: 1px solid var(--line);
     margin-bottom: 28px;
     font-size: 14px;
   }
-  .account-nav > a,
-  .account-nav > span,
+  .account-nav-inner {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 0;
+  }
+  .account-nav-inner > a,
+  .account-nav-inner > span {
+    white-space: nowrap;
+  }
+  .account-nav-inner > a,
+  .account-nav-inner > span,
   .account-logout button {
     padding: 14px 0;
     color: var(--plum-soft);
@@ -35,5 +42,18 @@ const isHome = path === '/account';
   }
   .account-nav-right {
     margin-left: auto;
+  }
+  @media (max-width: 1023px) {
+    .account-nav {
+      margin-bottom: 0;
+    }
+    .account-nav-inner {
+      padding: 0 24px;
+    }
+  }
+  @media (max-width: 639px) {
+    .account-nav-inner {
+      padding: 0 16px;
+    }
   }
 </style>

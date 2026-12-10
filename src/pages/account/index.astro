@@ -228,7 +228,7 @@ const excerpt = (text: string) => (text.length > 60 ? `${text.slice(0, 60)}…` 
     font-weight: 700;
     color: var(--plum);
   }
-  .account-choice span {
+  .account-choice span:not(.account-choice-btn) {
     font-size: 14px;
     line-height: 1.8;
     color: var(--plum-soft);

@@ -20,8 +20,18 @@ const groups = [
     ],
   },
 ];
+const { variant = 'full' } = Astro.props as { variant?: 'full' | 'current' };
 const path = Astro.url.pathname.replace(/\/$/, '') || '/admin';
+const isActive = (link: { href: string; exact?: boolean; also?: string[] }) => {
+  const prefixes: string[] = [link.href, ...(link.also ?? [])];
+  return link.exact ? path === link.href : prefixes.some((p) => path === p || path.startsWith(`${p}/`));
+};
+const current = groups.flatMap((g) => g.links).find((l) => isActive(l));
 ---
+
+{variant === 'current' ? (
+  <span class="admin-nav-current">{current?.label ?? '運営メニュー'}</span>
+) : (
 
 <nav aria-label="運営管理" class="admin-nav">
   {
@@ -29,9 +39,7 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/admin';
       <div class="admin-nav-group">
         <p>{group.label}</p>
         {group.links.map((link) => {
-          const prefixes: string[] = [link.href, ...(('also' in link && link.also) || [])];
-          const active =
-            'exact' in link ? path === link.href : prefixes.some((p) => path === p || path.startsWith(`${p}/`));
+          const active = isActive(link);
           return (
             <a href={link.href} aria-current={active ? 'page' : undefined}>
               {link.label}
@@ -42,6 +50,7 @@ const path = Astro.url.pathname.replace(/\/$/, '') || '/admin';
     ))
   }
 </nav>
+)}
 <style>
   .admin-nav {
     display: grid;

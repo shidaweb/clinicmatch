@@ -333,6 +333,7 @@ export function newMessageToUser(
         : ['やり取り中の件で、運営から新しい連絡があります。', '内容はマイページからご確認ください。'],
       button: { label: 'マイページで見る', url: `${siteUrl}/account/threads/${params.threadId}` },
       note: DEFAULT_NOTE,
+      replyable: Boolean(params.canReply && bodyLines.length),
     }),
   };
 }
