@@ -44,7 +44,7 @@ const metadata = { title: '契約・請求' };
         {
           (mediations ?? []).length ? mediations!.map((m) => (
             <li class="cm-list-item flex justify-between text-sm">
-              <span class="text-plum">手数料率 {(Number(m.commission_rate) * 100).toFixed(1)}%</span>
+              <span class="text-plum">手数料率 {Number((Number(m.commission_rate) * 100).toFixed(1))}%</span>
               <span class="text-plum-soft">{MEDIATION_STATUS_LABELS[m.status] ?? m.status}</span>
             </li>
           )) : (
@@ -67,7 +67,7 @@ const metadata = { title: '契約・請求' };
               {
                 d.commission_amount != null && profile.org_id === d.seller_org_id && (
                   <p class="text-xs text-plum-soft">
-                    仲介手数料（7.5%）: {d.commission_amount.toLocaleString()}円
+                    仲介手数料: {d.commission_amount.toLocaleString()}円
                     {d.agreed_price && ` （${calcCommission(d.agreed_price).toLocaleString()}円）`}
                   </p>
                 )

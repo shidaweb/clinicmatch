@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
-import { calcCommission } from '~/lib/deals';
+import { calcCommission, COMMISSION_RATE } from '~/lib/deals';
 
 export const prerender = false;
 
@@ -46,7 +46,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     return json({ error: '仲介契約が成立していません（signed 必須）' }, 400);
   }
 
-  const rate = Number(mediation.commission_rate) || 0.075;
+  const rate = Number(mediation.commission_rate) || COMMISSION_RATE;
 
   const { data, error } = await admin
     .from('deals')

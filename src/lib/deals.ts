@@ -19,7 +19,8 @@ export const INVOICE_STATUS_LABELS: Record<string, string> = {
   void: '無効',
 };
 
-export const COMMISSION_RATE = 0.075;
+/** 新しく結ぶ仲介契約の手数料率（2026-12-10 に7.5%から変更）。結んだ契約は各契約の commission_rate を使う */
+export const COMMISSION_RATE = 0.06;
 
 export function calcCommission(amount: number, rate = COMMISSION_RATE): number {
   return Math.round(amount * rate);

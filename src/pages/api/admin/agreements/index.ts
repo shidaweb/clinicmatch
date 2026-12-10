@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { requireAdmin } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { COMMISSION_RATE } from '~/lib/deals';
 
 export const prerender = false;
 
@@ -31,8 +32,8 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
       listing_id: listingId,
       wanted_request_id: wantedId,
       seller_org_id: sellerOrgId,
-      commission_rate: 0.075,
-      terms: body.terms ? String(body.terms) : '仲介手数料：成約額の7.5%（税別）',
+      commission_rate: COMMISSION_RATE,
+      terms: body.terms ? String(body.terms) : '仲介手数料：成約額の6%（税別）',
       status: 'sent',
     })
     .select('id')

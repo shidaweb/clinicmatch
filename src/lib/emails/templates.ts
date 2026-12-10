@@ -433,7 +433,7 @@ export function concludeToSeller(
       paragraphs: [
         '売買契約が成立しました。おめでとうございます。',
         `成約額: ${params.agreedPrice.toLocaleString()}円`,
-        `仲介手数料（7.5%）: ${params.commissionAmount.toLocaleString()}円`,
+        `仲介手数料: ${params.commissionAmount.toLocaleString()}円`,
         '手数料のご請求について、運営より別途ご連絡いたします。',
       ],
       button: { label: 'マイページを開く', url: `${siteUrl}/account` },
@@ -470,7 +470,7 @@ export function concludeToAdmin(params: {
       paragraphs: [
         p(`Deal ID: ${params.dealId}`),
         p(`成約額: ${params.agreedPrice.toLocaleString()}円`),
-        p(`手数料(7.5%): ${params.commissionAmount.toLocaleString()}円`),
+        p(`仲介手数料: ${params.commissionAmount.toLocaleString()}円`),
       ],
       button: { label: '対応する', url: params.adminUrl },
     }),
