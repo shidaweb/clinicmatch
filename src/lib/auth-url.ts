@@ -10,6 +10,17 @@ export function getAuthRedirectOrigin(request: Request): string {
   return configured || origin;
 }
 
+/** サイト内の相対パスだけを戻り先として受け付ける */
+export function safeNextPath(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const v = value.trim();
+  if (!v.startsWith('/') || v.startsWith('//') || v.includes('\\')) return null;
+  return v;
+}
+
+/** 登録→メール確認→ログインのあとに戻る先（同じブラウザ内だけ有効） */
+export const NEXT_COOKIE = 'cm_next';
+
 export function getEmailConfirmRedirectUrl(request: Request): string {
   return `${getAuthRedirectOrigin(request)}/auth/confirm`;
 }

@@ -65,7 +65,7 @@ const buildUrl = (overrides: Partial<CasesFilterParams>) => {
   </div>
 
   {
-    type !== 'wanted' && (
+    type !== 'wanted' && listingKind.startsWith('consumable') && (
       <>
         <div>
           <label for="clinicalUse" class="cm-label">
@@ -104,10 +104,7 @@ const buildUrl = (overrides: Partial<CasesFilterParams>) => {
     </select>
   </div>
 
-  <div>
-    <label for="city" class="cm-label">市区町村</label>
-    <input id="city" name="city" type="text" value={city} placeholder="例：渋谷区" class="cm-input" />
-  </div>
+  {city && <input type="hidden" name="city" value={city} />}
 
   <div class="space-y-3">
     <p class="cm-label mb-0">価格帯</p>

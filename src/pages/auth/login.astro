@@ -2,8 +2,13 @@
 export const prerender = false;
 
 import Layout from '~/layouts/PageLayout.astro';
+import { NEXT_COOKIE, safeNextPath } from '~/lib/auth-url';
 
-const redirect = Astro.url.searchParams.get('redirect') ?? '/account';
+const redirect =
+  safeNextPath(Astro.url.searchParams.get('redirect')) ??
+  safeNextPath(decodeURIComponent(Astro.cookies.get(NEXT_COOKIE)?.value ?? '')) ??
+  '/account';
+const returnsToListing = redirect.startsWith('/cases/');
 const registered = Astro.url.searchParams.has('registered');
 const confirmed = Astro.url.searchParams.has('confirmed');
 const resent = Astro.url.searchParams.has('resent');
@@ -19,6 +24,7 @@ const metadata = { title: 'ログイン', showConsultBlock: false, robots: { ind
       <h1 class="cm-heading text-3xl font-bold mb-2">ログイン</h1>
 
       {confirmed && <p class="text-sage mb-4 text-sm">メールアドレスの確認が完了しました。ログインしてください。</p>}
+      {returnsToListing && <p class="text-plum-soft mb-4 text-sm">ログインすると、見ていた機器の問い合わせ欄に戻ります。</p>}
       {registered && !confirmed && <p class="text-sage mb-4 text-sm">登録が完了しました。ログインしてください。</p>}
       {
         resent && (
@@ -66,7 +72,7 @@ const metadata = { title: 'ログイン', showConsultBlock: false, robots: { ind
       </form>
 
       <p class="mt-6 text-sm text-plum-soft text-center">
-        初めての方は <a href="/auth/register" class="text-rose hover:underline">会員登録</a>
+        初めての方は <a href={redirect === '/account' ? '/auth/register' : `/auth/register?next=${encodeURIComponent(redirect)}`} class="text-rose hover:underline">無料で会員登録</a>
       </p>
     </div>
   </section>
@@ -105,6 +111,7 @@ const metadata = { title: 'ログイン', showConsultBlock: false, robots: { ind
     const json = await res.json();
     if (res.ok) {
       const target = String(data.redirect || '/account');
+      document.cookie = 'cm_next=; path=/; max-age=0; samesite=lax';
       window.location.href = json.onboardingRequired
         ? '/auth/register?complete=1'
         : target.startsWith('/') && !target.startsWith('//') && !target.includes('\\')

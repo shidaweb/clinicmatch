@@ -5,11 +5,14 @@ import Layout from '~/layouts/PageLayout.astro';
 import { createSupabaseServerClient } from '~/lib/supabase/server';
 import { hasSupabaseConfig } from '~/lib/env';
 import { PREFECTURES } from '~/lib/marketplace';
+import { safeNextPath } from '~/lib/auth-url';
 
 const sessionUser = hasSupabaseConfig(Astro.locals as never)
   ? (await createSupabaseServerClient(Astro.cookies, Astro.locals as never).auth.getUser()).data.user
   : null;
 const resuming = Boolean(sessionUser && Astro.url.searchParams.has('complete'));
+const next = safeNextPath(Astro.url.searchParams.get('next'));
+const fromListing = Boolean(next?.startsWith('/cases/'));
 const metadata = { title: '会員登録', showConsultBlock: false, robots: { index: false, follow: true } };
 ---
 
@@ -18,13 +21,15 @@ const metadata = { title: '会員登録', showConsultBlock: false, robots: { ind
     <div class="max-w-2xl mx-auto px-4 sm:px-6">
       <h1 class="cm-heading text-3xl font-bold mb-2">{resuming ? '会員情報の登録を再開' : '会員登録'}</h1>
       <p class="text-plum-soft mb-2">
-        1つのアカウントで、機器の出品と在庫への問い合わせの両方ができます。登録は無料です。
+        {fromListing
+          ? '登録すると、見ていた機器に問い合わせできます。登録は無料です。'
+          : '1つのアカウントで、機器の出品と在庫への問い合わせの両方ができます。登録は無料です。'}
       </p>
       <p class="text-plum-soft mb-8 text-sm">
         やり取りの相手は運営だけです。組織名や連絡先が相手に伝わるのは、双方が合意したあとです。出品は運営が内容を確認してから公開します。
       </p>
 
-      <form data-resuming={resuming} id="register-form" class="cm-card p-6 space-y-4" novalidate>
+      <form data-resuming={resuming} data-next={next ?? ''} id="register-form" class="cm-card p-6 space-y-4" novalidate>
         <h2 class="customer-form-heading">ログイン情報</h2>
         <div>
           <label class="cm-label" for="email">メールアドレス</label>
@@ -140,7 +145,7 @@ const metadata = { title: '会員登録', showConsultBlock: false, robots: { ind
       </form>
 
       <p class="mt-6 text-sm text-plum-soft text-center">
-        すでにアカウントをお持ちの方は <a href="/auth/login" class="text-rose hover:underline">ログイン</a>
+        すでにアカウントをお持ちの方は <a href={next ? `/auth/login?redirect=${encodeURIComponent(next)}` : '/auth/login'} class="text-rose hover:underline">ログイン</a>
       </p>
     </div>
   </section>
@@ -259,10 +264,12 @@ const metadata = { title: '会員登録', showConsultBlock: false, robots: { ind
         });
         const json = await res.json();
         if (res.ok) {
+          const next = form.dataset.next ?? '';
+          if (next) document.cookie = `cm_next=${encodeURIComponent(next)}; path=/; max-age=172800; samesite=lax`;
           if (json.confirmationRequired) {
             window.location.href = '/auth/register/thanks';
           } else {
-            window.location.href = '/auth/login?registered=1';
+            window.location.href = next ? `/auth/login?registered=1&redirect=${encodeURIComponent(next)}` : '/auth/login?registered=1';
           }
           return;
         }

@@ -27,7 +27,7 @@ import { actualListingImages } from '~/lib/legacy-placeholder-images';
 import { categoryImageUrl, categoryImageCaption } from '~/lib/category-images';
 import { hasSupabaseConfig } from '~/lib/env';
 import { getProfile } from '~/lib/auth';
-import { matchWantedForListing, matchListingsForWanted } from '~/lib/matching';
+import { matchListingsForWanted } from '~/lib/matching';
 import { isUuid } from '~/lib/cases-page';
 import { getPermalink, getHomePermalink, getCanonical } from '~/utils/permalinks';
 import type { MetaData } from '~/types';
@@ -43,13 +43,13 @@ let mode: PageMode = 'redirect';
 
 let listing: PublicListing | null = null;
 let wanted: PublicWanted | null = null;
-let matchWanted: ReturnType<typeof matchWantedForListing> = [];
 let matchListings: ReturnType<typeof matchListingsForWanted> = [];
 let images: Array<{ url: string | null; storage_path: string; is_cover: boolean }> = [];
 let wantedImages: Array<{ url: string; alt: string }> = [];
 let profile: Awaited<ReturnType<typeof getProfile>> = null;
 let isOwnListing = false;
 let isOwnWanted = false;
+let alreadyAsked = false;
 
 let staticEntry: Awaited<ReturnType<typeof getCollection<'cases'>>>[number] | null = null;
 let StaticContent: Awaited<ReturnType<Awaited<ReturnType<typeof getCollection<'cases'>>>[number]['render']>>['Content'] | null = null;
@@ -58,6 +58,8 @@ let relatedCases: Array<{ slug: string; title: string; categoryLabel: string; ma
 let productJsonLd: Record<string, unknown> | null = null;
 
 const detailPath = `/cases/${slug}?type=${detailType}`;
+const registerHref = `/auth/register?next=${encodeURIComponent(`${detailPath}#inquiry`)}`;
+const loginHref = `/auth/login?redirect=${encodeURIComponent(`${detailPath}#inquiry`)}`;
 const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL ?? '';
 
 if (isUuid(slug) && hasSupabaseConfig(Astro.locals as never)) {
@@ -112,13 +114,6 @@ if (isUuid(slug) && hasSupabaseConfig(Astro.locals as never)) {
         ...img,
         url: supabaseUrl ? `${supabaseUrl}/storage/v1/object/public/listing-images/${img.storage_path}` : null,
       }));
-      const { data: wantedList } = await supabase
-        .from('wanted_requests')
-        .select(PUBLIC_WANTED_SELECT)
-        .eq('status', 'published')
-        .eq('category_slug', listing.category_slug)
-        .limit(30);
-      matchWanted = matchWantedForListing(listing, (wantedList ?? []) as unknown as PublicWanted[]);
       if (profile) {
         const { data: ownRow } = await supabase
           .from('listings')
@@ -126,6 +121,15 @@ if (isUuid(slug) && hasSupabaseConfig(Astro.locals as never)) {
           .eq('id', slug)
           .single();
         isOwnListing = ownRow?.seller_org_id === profile.org_id;
+        if (!isOwnListing) {
+          const { data: asked } = await supabase
+            .from('approaches')
+            .select('id')
+            .eq('listing_id', slug)
+            .eq('from_org_id', profile.org_id)
+            .limit(1);
+          alreadyAsked = Boolean(asked?.length);
+        }
       }
     }
   }
@@ -166,7 +170,8 @@ const wantedTitle =
 let metadata: MetaData = { title: '在庫・取引事例' };
 if (mode === 'listing' && listing) {
   metadata = {
-    title: `${listing.maker} ${listing.model}（売りたい）`,
+    title: `${listing.maker} ${listing.model}（中古・出品中）`,
+    showConsultBlock: false,
     description: `${listing.categories?.name ?? ''}の中古在庫（匿名）。所在地：${formatLocation(listing.location_prefecture, listing.location_city)}。詳細は運営が仲介します。`,
     robots: { index: false, follow: true },
   };
@@ -184,6 +189,7 @@ if (mode === 'static' && staticData) {
     `${sd.categoryLabel}の中古取引事例。${sd.manufacturer} ${sd.model}（${formatDateYMD(sd.manufacturedDate)}製・${sd.status}）。` +
     `保守：${sd.maintenanceContract}／価格帯：${sd.priceRange}。中古美容医療機器の状態・保守・相場の見極めをクリニックマッチが解説します。`;
   metadata = {
+    showConsultBlock: false,
     title: sd.title,
     description: rawDesc.length > 158 ? `${rawDesc.slice(0, 157)}…` : rawDesc,
     canonical: String(getCanonical(getPermalink(`cases/${slug}`))),
@@ -364,13 +370,13 @@ const staticSpecItems = staticData
           class="mb-6 text-sm text-plum-soft"
           items={[
             { name: 'トップ', url: getHomePermalink() },
-            { name: '在庫・取引事例', url: getPermalink('cases') },
+            { name: '在庫をさがす', url: '/cases?view=active' },
             { name: `${listing.maker} ${listing.model}` },
           ]}
         />
         <div class="mb-6 flex flex-wrap items-center gap-3">
-          <span class="cm-tag-sell">売りたい</span>
-          <span class="cm-tag-sage">審査済</span>
+          <span class="cm-tag-sell">出品中</span>
+          <span class="cm-tag-sage">運営確認済み</span>
           <span class="text-sm text-plum-soft">{anonymousOrgLabel(listing.location_city)}</span>
         </div>
 
@@ -410,11 +416,6 @@ const staticSpecItems = staticData
             <p class="text-sm text-plum-soft">{listing.categories?.name}</p>
             <h1 class="cm-heading text-[26px] md:text-[32px] font-semibold text-plum mt-1">{listing.model}</h1>
             <p class="mt-1 text-sm text-plum-soft">{listing.maker}</p>
-            {listing.comment_count > 0 && (
-              <span class="mt-2 inline-flex items-center gap-1 rounded-pill bg-cream px-3 py-1 text-xs text-plum-soft">
-                💬 コメント {listing.comment_count}件
-              </span>
-            )}
             {listing.listing_kind !== 'device' && (
               <div class="mt-2 flex flex-wrap gap-2">
                 <span class="inline-flex items-center rounded-pill bg-cream px-3 py-1 text-xs text-plum-soft">
@@ -444,6 +445,15 @@ const staticSpecItems = staticData
               <p class="text-xs text-plum-soft">希望価格</p>
               <p class="font-heading text-3xl font-semibold text-rose tabular-nums">{formatPriceRangeYen(listing.asking_price, listing.asking_price_max)}</p>
               {listing.negotiable && <p class="mt-1 text-xs text-plum-soft">価格は応相談</p>}
+              <div class="mt-4 hidden lg:block">
+                {isOwnListing ? (
+                  <a href="/account" class="cm-btn-secondary w-full justify-center">あなたの出品です（マイページ）</a>
+                ) : profile ? (
+                  <a href="#inquiry" class="cm-btn-primary w-full justify-center">{alreadyAsked ? '問い合わせ済み（追加で質問する）' : 'この機器について問い合わせる'}</a>
+                ) : (
+                  <a href={registerHref} class="cm-btn-primary w-full justify-center">無料登録して問い合わせる</a>
+                )}
+              </div>
             </div>
             {listing.listing_kind !== 'device' && (
               <div class="mt-4 rounded-card border border-line bg-ivory p-4 text-sm">
@@ -466,7 +476,7 @@ const staticSpecItems = staticData
               </p>
             )}
             <p class="mt-4 text-xs text-plum-soft leading-relaxed">
-              匿名でご利用いただけます。連絡先は双方の合意後に開示されます。
+              問い合わせ先は運営です。出品者にあなたの名前や連絡先は伝わりません（合意後に開示）。探す方の費用は無料です。
             </p>
           </div>
         </div>
@@ -531,18 +541,17 @@ const staticSpecItems = staticData
             </dl>
           </div>
           <p class="mt-4 text-sm text-plum-soft">
-            保守・付属品を含む取引相談は、画面下の「コメントで取引相談する」から匿名で開始できます。
+            保守や付属品について知りたいことは、下の問い合わせ欄に書いてください。運営が出品者に確認します。
           </p>
         </section>
 
         <section class="mt-12">
           <h2 class="cm-heading text-xl md:text-2xl font-semibold text-plum mb-4">この先の進め方</h2>
-          <ol class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <ol class="grid sm:grid-cols-3 gap-4">
             {[
-              { step: '1', title: '関心・相談', body: '関心ありまたは運営への相談からスタート' },
-              { step: '2', title: '運営が仲介', body: '条件整理・マッチングを匿名でサポート' },
-              { step: '3', title: '双方合意', body: '価格・条件が合えば次のステップへ' },
-              { step: '4', title: '連絡先開示・契約', body: '合意後に連絡先を開示し、当事者間で契約' },
+              { step: '1', title: '問い合わせる', body: '聞きたいことを書いて送ります。宛先は運営です' },
+              { step: '2', title: '運営が条件をまとめる', body: '運営が出品者に確認し、メールでお返事します' },
+              { step: '3', title: '合意したら契約', body: '価格と条件が合えば、連絡先をお伝えして契約へ' },
             ].map((item) => (
               <li class="cm-card p-4">
                 <span class="font-heading text-2xl text-rose/40 font-semibold">{item.step}</span>
@@ -553,67 +562,75 @@ const staticSpecItems = staticData
           </ol>
         </section>
 
-        <MatchSuggestions title="関連の在庫" matches={matchWanted} />
+        <section id="inquiry" class="mt-12 scroll-mt-24 rounded-card border border-line bg-ivory p-5 md:p-7">
+          <h2 class="cm-heading text-xl md:text-2xl font-semibold text-plum">この機器について問い合わせる</h2>
+          {isOwnListing ? (
+            <p class="mt-3 text-sm text-plum-soft">あなたの出品です。問い合わせが来たら、運営からメールでお知らせします。</p>
+          ) : profile ? (
+            <form id="inquiry-form" class="mt-4 space-y-4" data-listing-id={listing.id}>
+              <p class="text-sm text-plum-soft leading-relaxed">
+                宛先は運営です。運営が出品者に確認して、メールでお返事します。そのメールに返信すれば、続けてやり取りできます。
+              </p>
+              {alreadyAsked && (
+                <p class="text-sm text-plum">この機器にはすでに問い合わせています。追加の質問も送れます。</p>
+              )}
+              <div>
+                <label class="cm-label" for="inquiry-message">聞きたいこと（任意）</label>
+                <textarea id="inquiry-message" name="message" rows="4" maxlength="2000" class="cm-input"
+                  placeholder="例：保守の残り期間、付属品、引き渡しの時期、価格の相談"></textarea>
+              </div>
+              <button type="submit" class="cm-btn-primary w-full sm:w-auto">運営に問い合わせる</button>
+              <p id="inquiry-status" class="text-sm text-plum-soft hidden" role="status"></p>
+            </form>
+          ) : (
+            <div class="mt-4">
+              <p class="text-sm text-plum-soft leading-relaxed">
+                問い合わせには無料の会員登録が必要です。登録はメールアドレス・法人番号（個人の方はインボイス登録番号）などで1分ほどです。
+              </p>
+              <div class="mt-4 flex flex-wrap items-center gap-4">
+                <a href={registerHref} class="cm-btn-primary">無料登録して問い合わせる</a>
+                <a href={loginHref} class="text-sm text-rose font-medium hover:underline">登録済みの方はログイン</a>
+              </div>
+            </div>
+          )}
+          <p class="mt-4 text-xs text-plum-soft">
+            文章にしにくいことは <a href="https://lin.ee/vepVhWc" target="_blank" rel="noopener noreferrer" class="text-rose hover:underline">LINEで相談</a> もできます。
+          </p>
+        </section>
 
-        <div class="detail-cta-bar mt-8 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-16 max-lg:z-40 max-lg:border-t max-lg:border-line max-lg:bg-ivory/95 max-lg:backdrop-blur max-lg:p-4 lg:mt-10 lg:border-0 lg:bg-transparent lg:p-0">
-          <div class="flex flex-wrap items-stretch gap-3 max-lg:max-w-content max-lg:mx-auto">
-            {profile ? (
-              isOwnListing ? (
-                <a href="/account/listings" class="btn-market-secondary detail-cta-btn flex-1 sm:flex-none">あなたの出品 — コメントを確認</a>
-              ) : (
-                <>
-                  <button id="comment-btn" class="btn-market-primary detail-cta-btn flex-1 sm:flex-none" data-listing-id={listing.id}>コメントで取引相談する</button>
-                  <button id="interest-btn" class="btn-market-secondary detail-cta-btn flex-1 sm:flex-none" data-listing-id={listing.id}>関心あり</button>
-                </>
-              )
-            ) : (
-              <a href={`/auth/login?redirect=${encodeURIComponent(detailPath)}`} class="btn-market-primary detail-cta-btn flex-1 sm:flex-none">ログインしてコメントする</a>
-            )}
-            <ConsultButton
-              label="運営に相談する"
-              variant="inline"
-              relatedListingId={listing.id}
-              class="detail-cta-btn flex-1 sm:flex-none justify-center !px-5 !text-sm !font-semibold shadow-sm"
-            />
+        {!isOwnListing && (
+          <div class="lg:hidden fixed inset-x-0 bottom-16 z-40 border-t border-line bg-ivory/95 backdrop-blur p-3">
+            <a href={profile ? '#inquiry' : registerHref} class="cm-btn-primary w-full justify-center">
+              {profile ? 'この機器について問い合わせる' : '無料登録して問い合わせる'}
+            </a>
           </div>
-          <p id="interest-status" class="max-lg:max-w-content max-lg:mx-auto mt-2 text-sm text-plum-soft hidden"></p>
-          <p id="comment-status" class="max-lg:max-w-content max-lg:mx-auto mt-1 text-sm text-plum-soft hidden"></p>
-        </div>
+        )}
       </div>
     </section>
     <script>
-      document.getElementById('comment-btn')?.addEventListener('click', async (e) => {
-        const btn = e.currentTarget as HTMLButtonElement;
-        const commentStatus = document.getElementById('comment-status');
-        const message = window.prompt('この出品へのコメント（取引相談）を入力してください。匿名で運営が仲介します。');
-        if (!message?.trim() || !commentStatus) return;
-        commentStatus.textContent = '送信中…';
-        commentStatus.classList.remove('hidden');
-        const res = await fetch('/api/threads', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ listing_id: btn.dataset.listingId, message: message.trim() }),
-        });
-        const json = await res.json();
-        if (res.ok) {
-          window.location.href = `/account/threads/${json.thread_id}`;
-        } else {
-          commentStatus.textContent = json.error ?? '送信に失敗しました';
-        }
-      });
-      document.getElementById('interest-btn')?.addEventListener('click', async (e) => {
-        const btn = e.currentTarget as HTMLButtonElement;
-        const status = document.getElementById('interest-status');
+      const form = document.getElementById('inquiry-form') as HTMLFormElement | null;
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const status = document.getElementById('inquiry-status');
+        const button = form.querySelector('button[type="submit"]') as HTMLButtonElement;
         if (!status) return;
+        const text = String(new FormData(form).get('message') ?? '').trim();
+        button.disabled = true;
         status.textContent = '送信中…';
         status.classList.remove('hidden');
         const res = await fetch('/api/approaches', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind: 'interest', listing_id: btn.dataset.listingId, message: '関心があります。' }),
+          body: JSON.stringify({ kind: 'interest', listing_id: form.dataset.listingId, message: text || 'この機器に関心があります。' }),
         });
-        const json = await res.json();
-        status.textContent = res.ok ? '関心リクエストを送信しました。' : (json.error ?? '送信に失敗しました');
+        const json = await res.json().catch(() => ({}));
+        if (res.ok) {
+          form.innerHTML =
+            '<p class="text-plum font-semibold">運営に届きました。</p><p class="mt-2 text-sm text-plum-soft">出品者に確認して、ご登録のメールアドレスにお返事します。届いたメールに返信すれば、続けてやり取りできます。</p><a href="/account" class="mt-4 inline-block text-sm text-rose font-medium hover:underline">マイページで確認する</a>';
+        } else {
+          button.disabled = false;
+          status.textContent = json.error ?? '送信できませんでした。時間をおいてもう一度お試しください。';
+        }
       });
     </script>
     <style>
@@ -712,12 +729,11 @@ const staticSpecItems = staticData
     </section>
     <section class="py-12 bg-ivory border-t border-line">
       <div class="max-w-3xl mx-auto px-4">
-        <h2 class="font-heading text-xl font-bold text-plum mb-3">この機器の購入・売却をご検討の方</h2>
-        <p class="text-plum-soft mb-6 text-sm">写真・機種名だけでも相談OK。匿名でもご利用いただけます。</p>
+        <h2 class="font-heading text-xl font-bold text-plum mb-3">同じような機器を探している・売りたい方へ</h2>
+        <p class="text-plum-soft mb-6 text-sm">運営が間に入るので、相手に名前や連絡先は伝わりません（合意後に開示）。</p>
         <div class="flex flex-wrap gap-3">
-          <Button href={getPermalink('contact/sell')} variant="primary">売却を相談する</Button>
-          <Button href={getPermalink('contact/buy')} variant="secondary">購入を相談する</Button>
-          <ConsultButton variant="inline" />
+          <Button href="/cases?view=active" variant="primary">在庫をさがす</Button>
+          <Button href={getPermalink('contact/sell')} variant="secondary">売りたい方へ</Button>
         </div>
       </div>
     </section>

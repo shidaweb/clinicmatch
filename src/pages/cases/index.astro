@@ -50,7 +50,6 @@ if (category) {
 
 let marketPosts: ReturnType<typeof mergeMarketPosts> = [];
 let listingCount = 0;
-let wantedCount = 0;
 let deviceCount = 0;
 let consumableValidCount = 0;
 let consumableExpiredCount = 0;
@@ -71,7 +70,6 @@ if (hasSupabaseConfig(Astro.locals as never)) {
     validOnly: '',
   });
   listingCount = countData.listings.length;
-  wantedCount = countData.wanted.length;
   deviceCount = countData.listings.filter((item) => item.listing_kind === 'device').length;
   consumableValidCount = countData.listings.filter((item) => item.listing_kind === 'consumable_valid').length;
   consumableExpiredCount = countData.listings.filter((item) => item.listing_kind === 'consumable_expired').length;
@@ -80,8 +78,6 @@ if (hasSupabaseConfig(Astro.locals as never)) {
   if (initialVisit && view === 'active') {
     if (listingCount > 0) {
       type = 'listing';
-    } else if (wantedCount > 0) {
-      type = 'wanted';
     } else {
       view = 'done';
     }
@@ -111,12 +107,12 @@ const showMarket = view !== 'done';
 const showDone = view === 'done';
 
 const tabListingActive = showMarket && type !== 'wanted';
-const tabWantedActive = showMarket && type === 'wanted';
 
 const casesCanonical = String(getCanonical(getPermalink('cases')));
 const hasDerivedParams = Astro.url.searchParams.toString().length > 0;
 const metadata = {
-  title: view === 'done' ? '成約事例' : '在庫・取引事例をさがす',
+  showConsultBlock: false,
+  title: view === 'done' ? '成約事例' : '在庫をさがす',
   description:
     '美容医療機器の募集中在庫と成約事例。脱毛機・ピコレーザー・IPL・HIFU・RF・痩身機器をカテゴリ・エリア・価格で探せます。',
   canonical: hasDerivedParams ? casesCanonical : String(getCanonical(Astro.url.pathname)),
@@ -155,13 +151,13 @@ const marketPaged = paginateList(marketPosts, currentPage);
     <div class="max-w-content mx-auto px-4 sm:px-6">
       <Breadcrumb
         class="mb-4 text-sm text-plum-soft"
-        items={[{ name: 'トップ', url: getHomePermalink() }, { name: '在庫・取引事例' }]}
+        items={[{ name: 'トップ', url: getHomePermalink() }, { name: view === 'done' ? '成約事例' : '在庫をさがす' }]}
       />
 
       <header class="mb-6">
-        <h1 class="cm-heading text-[26px] md:text-[32px] font-semibold">在庫・取引事例をさがす</h1>
+        <h1 class="cm-heading text-[26px] md:text-[32px] font-semibold">在庫をさがす</h1>
         <p class="mt-3 text-plum-soft max-w-2xl leading-relaxed text-[15px] md:text-base">
-          いま募集中の売りたい・買いたいと、過去の成約事例を同じ画面で探せます。匿名表示・運営仲介です。
+          ほかのクリニックが出品している中古機器です。気になる機器は、運営に問い合わせできます（探す方は無料）。
         </p>
       </header>
 
@@ -185,28 +181,7 @@ const marketPaged = paginateList(marketPosts, currentPage);
           role="tab"
           aria-selected={tabListingActive}
         >
-          在庫（売り）（{listingCount}）
-        </a>
-        <a
-          href={buildCasesUrl({
-            view: 'active',
-            type: 'wanted',
-            category,
-            prefecture,
-            city,
-            minPrice,
-            maxPrice,
-            sort,
-            q,
-            listingKind,
-            clinicalUse,
-            validOnly,
-          })}
-          class={tabClass(tabWantedActive)}
-          role="tab"
-          aria-selected={tabWantedActive}
-        >
-          買いたい（{wantedCount}）
+          在庫（{listingCount}）
         </a>
         <a
           href={buildCasesUrl({
@@ -250,19 +225,7 @@ const marketPaged = paginateList(marketPosts, currentPage);
               href={buildCasesUrl({ view, type, listingKind: 'consumable', page: '1' })}
               class={quickKindClass(listingKind === 'consumable', consumableTotalCount)}
             >
-              消耗品（すべて） {consumableTotalCount}
-            </a>
-            <a
-              href={buildCasesUrl({ view, type, listingKind: 'consumable_valid', page: '1' })}
-              class={quickKindClass(listingKind === 'consumable_valid', consumableValidCount)}
-            >
-              消耗品（期限内） {consumableValidCount}
-            </a>
-            <a
-              href={buildCasesUrl({ view, type, listingKind: 'consumable_expired', page: '1' })}
-              class={quickKindClass(listingKind === 'consumable_expired', consumableExpiredCount)}
-            >
-              消耗品（期限切れ・研修用） {consumableExpiredCount}
+              消耗品 {consumableTotalCount}
             </a>
           </div>
         )
@@ -379,15 +342,10 @@ const marketPaged = paginateList(marketPosts, currentPage);
               (marketPosts.length === 0 ? (
                 <div class="space-y-6">
                   <div class="rounded-card border border-line bg-ivory p-6">
-                    <h2 class="font-heading text-lg font-semibold text-plum">募集中の出品はまだありません</h2>
-                    <p class="mt-2 text-sm text-plum-soft">探している機種や条件を、運営に相談できます。</p>
-                    <div class="mt-4 flex flex-wrap gap-3">
-                      <a href="/contact/buy" class="cm-btn-primary">
-                        購入希望を相談する
-                      </a>
-                      <a href="/contact" class="cm-btn-secondary">
-                        条件で相談する
-                      </a>
+                    <h2 class="font-heading text-lg font-semibold text-plum">条件に合う出品はいまありません</h2>
+                    <p class="mt-2 text-sm text-plum-soft">探している機種を運営に伝えておくと、出品があったときにお知らせします。</p>
+                    <div class="mt-4">
+                      <a href="/contact/buy" class="cm-btn-primary">探している機器を伝える</a>
                     </div>
                   </div>
                   {staticCases.length > 0 && (
@@ -441,9 +399,9 @@ const marketPaged = paginateList(marketPosts, currentPage);
               (staticCases.length === 0 ? (
                 <EmptyState
                   title="成約事例がありません"
-                  message="カテゴリを変えるか、相談フォームからお問い合わせください。"
-                  actionHref="/contact"
-                  actionLabel="相談する"
+                  message="カテゴリを変えてお探しください。"
+                  actionHref="/cases?view=active"
+                  actionLabel="在庫を見る"
                 />
               ) : (
                 <>
@@ -475,11 +433,13 @@ const marketPaged = paginateList(marketPosts, currentPage);
               ))
           }
 
-          <div class="mt-10 rounded-card border border-dashed border-rose/40 bg-ivory p-6 text-center">
-            <h2 class="font-heading text-lg font-semibold text-plum">条件に合う在庫が見つからない？</h2>
-            <p class="mt-2 text-sm text-plum-soft">希望条件を伺い、運営が売り手・買い手の間を仲介します。</p>
-            <a href="/contact" class="mt-4 cm-btn-primary inline-flex">条件で相談する</a>
-          </div>
+          {
+            !(showMarket && marketPosts.length === 0) && (
+              <p class="mt-10 text-sm text-plum-soft">
+                見つからない機器は <a href="/contact/buy" class="text-rose font-medium hover:underline">探している機器を伝える</a> から運営にお知らせください。
+              </p>
+            )
+          }
         </div>
       </div>
     </div>
