@@ -11,6 +11,7 @@ import EmptyState from '~/components/EmptyState.astro';
 import Breadcrumb from '~/components/seo/Breadcrumb.astro';
 import { getCanonical, getHomePermalink, getPermalink } from '~/utils/permalinks';
 import { hasSupabaseConfig } from '~/lib/env';
+import { fetchSoldListingCases, type DoneCaseEntry } from '~/lib/sold-listings';
 import CmPagination from '~/components/CmPagination.astro';
 import {
   buildCasesUrl,
@@ -41,11 +42,29 @@ const currentPage = parseCasesPage(pageParam);
 const initialVisit = Astro.url.searchParams.toString().length === 0;
 
 const allCases = await getCollection('cases');
-let staticCases = allCases.sort(
-  (a, b) => new Date(b.data.transactionDate).getTime() - new Date(a.data.transactionDate).getTime()
-);
+const articleCases: DoneCaseEntry[] = allCases.map((entry) => {
+  const slug = entry.id.replace(/\.mdx?$/, '');
+  const { data } = entry;
+  return {
+    key: slug,
+    href: getPermalink(`cases/${slug}`),
+    title: data.title,
+    category: data.category,
+    categoryLabel: data.categoryLabel,
+    manufacturedDate: data.manufacturedDate,
+    transactionDate: data.transactionDate,
+    priceRange: data.priceRange,
+    priceLabel: '成約価格帯',
+    manufacturer: data.manufacturer,
+    model: data.model,
+    sold: false,
+  };
+});
+// 売れた日時（listings.sold_at）が入った出品も「売約済み」として並べる。
+const soldCases = hasSupabaseConfig(Astro.locals as never) ? await fetchSoldListingCases(Astro.locals as never) : [];
+let staticCases = [...soldCases, ...articleCases].sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
 if (category) {
-  staticCases = staticCases.filter((c) => c.data.category === category);
+  staticCases = staticCases.filter((c) => c.category === category);
 }
 
 let marketPosts: ReturnType<typeof mergeMarketPosts> = [];
@@ -329,7 +348,9 @@ const marketPaged = paginateList(marketPosts, currentPage);
           {
             showDone && staticCases.length > 0 && (
               <div class="mb-4 space-y-1">
-                <p class="text-xs text-plum-soft">価格帯は守秘のため幅で表示しています。</p>
+                <p class="text-xs text-plum-soft">
+                  価格帯は守秘のため幅で表示しています。「売約済み」は掲載時の価格帯です。
+                </p>
                 <div class="text-sm text-plum-soft tabular-nums">
                   {donePaged.total}件（{donePaged.from}–{donePaged.to}件目）
                 </div>
@@ -343,9 +364,13 @@ const marketPaged = paginateList(marketPosts, currentPage);
                 <div class="space-y-6">
                   <div class="rounded-card border border-line bg-ivory p-6">
                     <h2 class="font-heading text-lg font-semibold text-plum">条件に合う出品はいまありません</h2>
-                    <p class="mt-2 text-sm text-plum-soft">探している機種を運営に伝えておくと、出品があったときにお知らせします。</p>
+                    <p class="mt-2 text-sm text-plum-soft">
+                      探している機種を運営に伝えておくと、出品があったときにお知らせします。
+                    </p>
                     <div class="mt-4">
-                      <a href="/contact/buy" class="cm-btn-primary">探している機器を伝える</a>
+                      <a href="/contact/buy" class="cm-btn-primary">
+                        探している機器を伝える
+                      </a>
                     </div>
                   </div>
                   {staticCases.length > 0 && (
@@ -357,22 +382,21 @@ const marketPaged = paginateList(marketPosts, currentPage);
                         </a>
                       </div>
                       <div class="divide-y divide-line border-t border-line">
-                        {staticCases.slice(0, 3).map((entry) => {
-                          const slug = entry.id.replace(/\.mdx?$/, '');
-                          const { data } = entry;
-                          return (
-                            <CaseRow
-                              {slug}
-                              title={data.title}
-                              categoryLabel={data.categoryLabel}
-                              manufacturedDate={data.manufacturedDate}
-                              transactionDate={data.transactionDate}
-                              manufacturer={data.manufacturer}
-                              model={data.model}
-                              priceRange={data.priceRange}
-                            />
-                          );
-                        })}
+                        {staticCases.slice(0, 3).map((entry) => (
+                          <CaseRow
+                            slug={entry.key}
+                            href={entry.href}
+                            title={entry.title}
+                            categoryLabel={entry.categoryLabel}
+                            manufacturedDate={entry.manufacturedDate}
+                            transactionDate={entry.transactionDate}
+                            priceRange={entry.priceRange}
+                            priceLabel={entry.priceLabel}
+                            manufacturer={entry.manufacturer}
+                            model={entry.model}
+                            sold={entry.sold}
+                          />
+                        ))}
                       </div>
                     </section>
                   )}
@@ -406,22 +430,21 @@ const marketPaged = paginateList(marketPosts, currentPage);
               ) : (
                 <>
                   <div class="divide-y divide-line border-t border-line">
-                    {donePaged.slice.map((entry) => {
-                      const slug = entry.id.replace(/\.mdx?$/, '');
-                      const { data } = entry;
-                      return (
-                        <CaseRow
-                          {slug}
-                          title={data.title}
-                          categoryLabel={data.categoryLabel}
-                          manufacturedDate={data.manufacturedDate}
-                          transactionDate={data.transactionDate}
-                          priceRange={data.priceRange}
-                          manufacturer={data.manufacturer}
-                          model={data.model}
-                        />
-                      );
-                    })}
+                    {donePaged.slice.map((entry) => (
+                      <CaseRow
+                        slug={entry.key}
+                        href={entry.href}
+                        title={entry.title}
+                        categoryLabel={entry.categoryLabel}
+                        manufacturedDate={entry.manufacturedDate}
+                        transactionDate={entry.transactionDate}
+                        priceRange={entry.priceRange}
+                        priceLabel={entry.priceLabel}
+                        manufacturer={entry.manufacturer}
+                        model={entry.model}
+                        sold={entry.sold}
+                      />
+                    ))}
                   </div>
                   <CmPagination
                     class="mt-8"
@@ -436,7 +459,11 @@ const marketPaged = paginateList(marketPosts, currentPage);
           {
             !(showMarket && marketPosts.length === 0) && (
               <p class="mt-10 text-sm text-plum-soft">
-                見つからない機器は <a href="/contact/buy" class="text-rose font-medium hover:underline">探している機器を伝える</a> から運営にお知らせください。
+                見つからない機器は{' '}
+                <a href="/contact/buy" class="text-rose font-medium hover:underline">
+                  探している機器を伝える
+                </a>{' '}
+                から運営にお知らせください。
               </p>
             )
           }

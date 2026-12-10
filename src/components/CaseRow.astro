@@ -11,22 +11,40 @@ interface Props {
   priceRange?: string;
   manufacturer?: string;
   model?: string;
+  /** 記事ではなく別のページへ飛ばすとき（売約済みの出品など） */
+  href?: string;
+  priceLabel?: string;
+  sold?: boolean;
 }
 
-const { slug, title, categoryLabel, manufacturedDate, transactionDate, priceRange, manufacturer, model } = Astro.props;
+const {
+  slug,
+  title,
+  categoryLabel,
+  manufacturedDate,
+  transactionDate,
+  priceRange,
+  manufacturer,
+  model,
+  href: hrefOverride,
+  priceLabel = '成約価格帯',
+  sold = false,
+} = Astro.props;
 
 function formatDateYMD(ym: string): string {
-  if (!ym || ym.length < 6) return ym;
+  if (!ym) return '—';
+  if (/^\d{4}$/.test(ym)) return `${ym}年`;
+  if (ym.length < 6) return ym;
   return `${ym.slice(0, 4)}年${parseInt(ym.slice(5, 7), 10)}月`;
 }
 
-const href = getPermalink(`cases/${slug}`);
+const href = hrefOverride ?? getPermalink(`cases/${slug}`);
 const hasModel = Boolean(manufacturer && model);
 ---
 
 <a href={href} class="case-row">
   <span class="case-row-cat">
-    <span class="cm-tag-done">成約</span>
+    <span class="cm-tag-done">{sold ? '売約済み' : '成約'}</span>
     <span>{categoryLabel}</span>
   </span>
   <span class="case-row-machine">
@@ -45,7 +63,7 @@ const hasModel = Boolean(manufacturer && model);
     {
       priceRange && (
         <>
-          <span class="case-row-key">成約価格帯</span>
+          <span class="case-row-key">{priceLabel}</span>
           <span class="num">{priceRange}</span>
         </>
       )
