@@ -150,6 +150,8 @@ export function matchesCrmAttention(item: CrmItem, attention: string | null, now
   if (!attention) return true;
   if (crmPriority(item, now) === 9) return false;
   switch (attention) {
+    case 'review':
+      return item.publication === 'pending_review';
     case 'overdue':
       return crmPriority(item, now) === 0;
     case 'today':
@@ -170,7 +172,8 @@ export function filterCrm(items: CrmItem[], params: URLSearchParams, todayOnly: 
   const owner = params.get('owner');
   return items
     .filter((item) => {
-      if (todayOnly && crmPriority(item, now) >= 4) return false;
+      // 審査待ちの投稿は期限に関係なく「今日の対応」に出す
+      if (todayOnly && crmPriority(item, now) >= 4 && item.publication !== 'pending_review') return false;
       if (!matchesCrmAttention(item, params.get('attention'), now)) return false;
       if (source && item.source !== source) return false;
       if (status && (item.crm?.status ?? 'untriaged') !== status) return false;

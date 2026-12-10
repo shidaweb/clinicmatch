@@ -14,6 +14,7 @@ import {
 } from '~/lib/crm';
 import type { Row } from '~/lib/crm';
 import { isLegacyPlaceholder } from '~/lib/legacy-placeholder-images';
+import { POST_STATUS_LABELS } from '~/lib/marketplace';
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
 const admin = createSupabaseAdminClient(Astro.locals as never);
@@ -65,6 +66,34 @@ if (item?.source === 'listings' && supabaseUrl) {
     },
   ];
 }
+// 審査待ちの投稿は、この画面で内容を見たまま公開・差し戻しまで終えられるようにする
+const reviewType =
+  item && item.raw.status === 'pending_review'
+    ? item.source === 'listings'
+      ? 'listings'
+      : item.source === 'wanted_requests'
+        ? 'wanted'
+        : null
+    : null;
+let nextReviewHref = '/admin/crm?attention=review';
+if (reviewType) {
+  const [{ data: pendingListings }, { data: pendingWanted }] = await Promise.all([
+    admin.from('listings').select('id, created_at').eq('status', 'pending_review').order('created_at'),
+    admin.from('wanted_requests').select('id, created_at').eq('status', 'pending_review').order('created_at'),
+  ]);
+  const queue = [
+    ...(pendingListings ?? []).map((p) => ({ ...p, source: 'listings' })),
+    ...(pendingWanted ?? []).map((p) => ({ ...p, source: 'wanted_requests' })),
+  ]
+    .filter((p) => p.id !== item!.id)
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  if (queue[0]) nextReviewHref = `/admin/crm/${queue[0].source}/${queue[0].id}`;
+}
+const REJECT_TEMPLATES = [
+  '写真に院名・連絡先・人物が写っています。写っていない写真に差し替えてください。',
+  'メーカー・機種名から機器を特定できません。正式な機種名を入力してください。',
+  '掲載できない機器・消耗品のため、公開できません。詳しくは運営にお問い合わせください。',
+];
 const related = item?.orgId ? data.items.filter((i) => i.orgId === item.orgId && i.id !== item.id) : [];
 const fields: Record<string, string> = {
   body: '相談内容',
@@ -89,6 +118,47 @@ const fields: Record<string, string> = {
 
 <AdminLayout title={item?.title || '案件を取得できません'} metadata={{ title: 'CRM案件詳細' }} maxWidth="6xl">
   <a class="cm-link" href="/admin/crm">← 全案件へ</a>
+  {
+    reviewType && (
+      <section
+        id="review-panel"
+        class="mt-4 rounded-card border border-line bg-ivory p-4"
+        aria-label="審査"
+        data-type={reviewType}
+        data-id={item!.id}
+        data-next={nextReviewHref}
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="font-semibold text-plum">審査待ちです。下の内容・写真を確認して、公開するか差し戻してください。</p>
+          <div class="flex gap-2">
+            <button type="button" id="review-publish" class="cm-btn-primary text-sm !px-4 !py-2">
+              公開する
+            </button>
+            <button type="button" id="review-reject-open" class="cm-btn-secondary text-sm !px-4 !py-2">
+              差し戻す
+            </button>
+          </div>
+        </div>
+        <form id="review-reject-form" class="mt-4 hidden space-y-2">
+          <label class="cm-label" for="review-reason">
+            差し戻し理由（会員にそのまま届きます）
+          </label>
+          <div class="flex flex-wrap gap-2">
+            {REJECT_TEMPLATES.map((t) => (
+              <button type="button" class="rounded-pill border border-line px-3 py-1 text-xs text-plum" data-reason={t}>
+                {t.split('。')[0]}
+              </button>
+            ))}
+          </div>
+          <textarea id="review-reason" rows="3" maxlength="2000" required class="cm-input" />
+          <button type="submit" class="cm-btn-secondary text-sm !px-4 !py-2">
+            この理由で差し戻す
+          </button>
+        </form>
+        <p id="review-result" class="mt-2 text-sm hidden" role="status" />
+      </section>
+    )
+  }
   {
     data.issues.map((issue) => (
       <p class="text-danger mt-3" role="alert">
@@ -207,11 +277,7 @@ const fields: Record<string, string> = {
             </div>
           )}
           {['listings', 'wanted_requests'].includes(item.source) && (
-            <p class="mt-5">
-              <a class="cm-link" href="/admin/posts">
-                投稿審査へ（公開状態：{item.publication}）
-              </a>
-            </p>
+            <p class="mt-5">公開状態：{POST_STATUS_LABELS[item.publication] ?? item.publication}</p>
           )}
           {item.source === 'consultations' && (
             <div class="mt-6">
@@ -501,4 +567,64 @@ const fields: Record<string, string> = {
       button.disabled = false;
     }
   });
+</script>
+
+<script>
+  const panel = document.getElementById('review-panel');
+  if (panel) {
+    const { type, id, next } = panel.dataset;
+    const result = document.getElementById('review-result')!;
+    const rejectForm = document.getElementById('review-reject-form') as HTMLFormElement;
+    const reason = document.getElementById('review-reason') as HTMLTextAreaElement;
+    const buttons = panel.querySelectorAll('button');
+    const show = (message: string, isError = false) => {
+      result.classList.remove('hidden');
+      result.classList.toggle('text-danger', isError);
+      result.textContent = message;
+    };
+    const decide = async (decision: 'publish' | 'reject') => {
+      buttons.forEach((b) => (b.disabled = true));
+      show(decision === 'publish' ? '公開しています…' : '差し戻しています…');
+      const res = await fetch(`/api/admin/posts/${type}/${id}/${decision}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: decision === 'reject' ? JSON.stringify({ reason: reason.value.trim() }) : undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        buttons.forEach((b) => (b.disabled = false));
+        show(data.error || '保存できませんでした', true);
+        return;
+      }
+      if (data.notificationFailed) {
+        show('保存しましたが、会員への通知メールを送れませんでした。連絡先から直接お知らせください。', true);
+        const link = document.createElement('a');
+        link.href = next || '/admin/crm?attention=review';
+        link.className = 'cm-link ml-2';
+        link.textContent = '次の審査待ちへ →';
+        result.appendChild(link);
+        return;
+      }
+      show(
+        decision === 'publish' ? '公開しました。次の審査待ちへ移動します…' : '差し戻しました。次の審査待ちへ移動します…'
+      );
+      window.setTimeout(() => window.location.assign(next || '/admin/crm?attention=review'), 800);
+    };
+    document.getElementById('review-publish')?.addEventListener('click', () => decide('publish'));
+    document.getElementById('review-reject-open')?.addEventListener('click', () => {
+      rejectForm.classList.remove('hidden');
+      reason.focus();
+    });
+    panel.querySelectorAll<HTMLButtonElement>('[data-reason]').forEach((b) =>
+      b.addEventListener('click', () => {
+        reason.value = b.dataset.reason ?? '';
+        reason.focus();
+      })
+    );
+    rejectForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      if (!reason.value.trim()) return;
+      void decide('reject');
+    });
+  }
 </script>

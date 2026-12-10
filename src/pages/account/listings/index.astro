@@ -10,45 +10,72 @@ const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile) return Astro.redirect('/auth/login');
 
 const supabase = createSupabaseServerClient(Astro.cookies, Astro.locals as never);
-const showArchived = Astro.url.searchParams.get('archived') === '1';
-let postsQuery = supabase
+const { data: listings, error: loadError } = await supabase
   .from('listings')
   .select('id, maker, model, status, created_at')
   .eq('seller_org_id', profile.org_id)
-  .filter('archived_at', showArchived ? 'not.is' : 'is', 'null')
+  .is('archived_at', null)
   .order('created_at', { ascending: false });
-// Deleted posts are closed and archived; they are gone for the member, so the archive view skips them.
-if (showArchived) postsQuery = postsQuery.neq('status', 'closed');
-const { data: listings, error: loadError } = await postsQuery;
 
-const { data: reviews } = await supabase
-  .from('post_review_events')
-  .select('listing_id,reason,created_at')
-  .eq('decision', 'rejected')
-  .order('created_at', { ascending: false });
+const ids = (listings ?? []).map((item) => item.id);
+const [{ data: reviews }, { data: approaches }] = await Promise.all([
+  supabase
+    .from('post_review_events')
+    .select('listing_id,reason,created_at')
+    .in('listing_id', ids)
+    .eq('decision', 'rejected')
+    .order('created_at', { ascending: false }),
+  supabase.from('approaches').select('listing_id').in('listing_id', ids),
+]);
+const interestCount = (id: string) => (approaches ?? []).filter((a) => a.listing_id === id).length;
+
+// 状態ごとに「次にやること」と、行に出すボタンを1つだけ決める
+type Row = { hint: (id: string) => string; action?: { label: string; href: (id: string) => string } };
+const ROW: Record<string, Row> = {
+  draft: {
+    hint: () => '下書きです。あと少しで申し込めます。',
+    action: { label: '続きを入力', href: (id) => `/account/listings/${id}/edit` },
+  },
+  pending_review: {
+    hint: () => '運営が内容を確認しています。直したい点があれば今のうちに修正できます。',
+    action: { label: '内容を直す', href: (id) => `/account/listings/${id}/edit` },
+  },
+  rejected: {
+    hint: (id) => `差し戻し理由：${reviews?.find((r) => r.listing_id === id)?.reason || '運営へご確認ください'}`,
+    action: { label: '直して再申込', href: (id) => `/account/listings/${id}/edit` },
+  },
+  published: {
+    hint: (id) => {
+      const count = interestCount(id);
+      return count ? `公開中です。関心・問い合わせが${count}件あります。` : '公開中です。';
+    },
+    action: { label: '公開ページを見る', href: (id) => `/cases/${id}?type=listing` },
+  },
+  reserved: { hint: () => '取引を進めています。運営からの連絡をお待ちください。' },
+  closed: { hint: () => '終了しました。' },
+};
+const withdrawable = ['draft', 'pending_review', 'rejected', 'published'];
+const editable = ['draft', 'pending_review', 'rejected', 'published'];
+
+const TABS: { key: string; label: string; statuses: string[] | null }[] = [
+  { key: 'all', label: 'すべて', statuses: null },
+  { key: 'draft', label: '下書き・差し戻し', statuses: ['draft', 'rejected'] },
+  { key: 'review', label: '審査中', statuses: ['pending_review'] },
+  { key: 'published', label: '公開中', statuses: ['published'] },
+  { key: 'done', label: '取引中・終了', statuses: ['reserved', 'closed'] },
+];
+const tabKey = Astro.url.searchParams.get('tab') ?? 'all';
+const tab = TABS.find((t) => t.key === tabKey) ?? TABS[0];
+const inTab = (t: (typeof TABS)[number], status: string) => !t.statuses || t.statuses.includes(status);
+const countFor = (t: (typeof TABS)[number]) => (listings ?? []).filter((item) => inTab(t, item.status)).length;
+const visible = (listings ?? []).filter((item) => inTab(tab, item.status));
 
 const metadata = { title: '売りたい一覧' };
-const draftSaved = Astro.url.searchParams.has('draft');
 ---
 
-<AccountLayout
-  metadata={metadata}
-  title="売りたい一覧"
-  maxWidth="4xl"
-  subtitle="下書きを保存した後、審査に提出してください。運営が内容を確認して公開します。"
->
-  {
-    draftSaved && (
-      <p class="mb-4 rounded-xl border border-sage/30 bg-sage/10 px-4 py-3 text-sm text-plum">
-        下書きを保存しました。内容を確認のうえ、審査に提出できます。
-      </p>
-    )
-  }
-  <a href="/account/listings/new" slot="actions" class="cm-btn-primary text-sm !px-4 !py-2">+ 新規出品</a>
-  <p id="listing-delete-status" class="mb-3 hidden text-sm"></p>
-  <a class="cm-link block mb-4" href={showArchived ? '/account/listings' : '/account/listings?archived=1'}
-    >{showArchived ? '通常の一覧へ' : '保管した投稿を見る'}</a
-  >
+<AccountLayout metadata={metadata} title="売りたい一覧" maxWidth="4xl">
+  <a href="/account/listings/new" slot="actions" class="cm-btn-primary text-sm !px-4 !py-2">+ 売りたい機器を登録</a>
+
   {
     loadError && (
       <p role="alert" class="py-6 text-danger">
@@ -56,151 +83,122 @@ const draftSaved = Astro.url.searchParams.has('draft');
       </p>
     )
   }
+
   {
-    !loadError && !listings?.length && (
-      <p class="border-t border-line py-8 text-plum-soft">
-        {showArchived
-          ? '保管した投稿はありません。'
-          : 'まだ投稿はありません。上の新規出品ボタンから入力を始められます。'}
-      </p>
+    !loadError && !!listings?.length && (
+      <nav class="mb-4 flex flex-wrap gap-2 text-sm" aria-label="状態で絞り込む">
+        {TABS.map((t) => {
+          const count = countFor(t);
+          if (t.key !== 'all' && !count) return null;
+          return (
+            <a
+              href={t.key === 'all' ? '/account/listings' : `/account/listings?tab=${t.key}`}
+              aria-current={t.key === tab.key ? 'page' : undefined}
+              class:list={[
+                'rounded-pill border px-3 py-1',
+                t.key === tab.key ? 'border-plum bg-plum text-white' : 'border-line text-plum',
+              ]}
+            >
+              {t.label} {count}
+            </a>
+          );
+        })}
+      </nav>
     )
   }
+
+  <p id="listing-row-status" class="mb-3 hidden text-sm" role="status"></p>
+
+  {
+    !loadError && !listings?.length && (
+      <div class="border-t border-line py-8 text-plum-soft">
+        <p>まだ登録した機器はありません。</p>
+        <p class="mt-1 text-sm">写真とメーカー・機種名だけでも登録できます。分かる範囲で始めてください。</p>
+      </div>
+    )
+  }
+
   <ul class="space-y-3">
     {
-      (listings ?? []).map((item) => (
-        <li class="cm-list-item flex justify-between items-center gap-3" data-listing-id={item.id}>
-          <span class="text-plum">
-            {item.maker} {item.model}
-          </span>
-          {item.status === 'rejected' && (
-            <p class="text-sm text-danger">
-              差し戻し理由：{reviews?.find((r) => r.listing_id === item.id)?.reason || '運営へご確認ください'}
-            </p>
-          )}
-          <div class="flex items-center gap-3">
-            {showArchived && (
-              <button type="button" class="cm-link" data-restore-id={item.id}>
-                一覧に戻す
-              </button>
-            )}
-            <span class="text-sm text-plum-soft">{POST_STATUS_LABELS[item.status] ?? item.status}</span>
-            {!showArchived && item.status === 'published' && (
-              <>
-                <a href={`/cases/${item.id}?type=listing`} class="cm-link">
-                  公開ページ
-                </a>
-                <a href={`/account/listings/${item.id}/edit`} class="cm-link">
-                  編集
-                </a>
-                <button type="button" class="cm-link text-danger" data-remove-listing={item.id}>
-                  削除
-                </button>
-              </>
-            )}
-            {!showArchived && item.status === 'pending_review' && (
-              <a href={`/account/listings/${item.id}/edit`} class="cm-link">
-                編集
-              </a>
-            )}
-            {!showArchived && ['draft', 'rejected'].includes(item.status) && (
-              <>
-                <a href={`/account/listings/${item.id}/edit`} class="cm-link">
-                  編集
-                </a>
-                <button type="button" class="cm-link text-danger" data-delete-listing={item.id}>
-                  保管
-                </button>
-              </>
-            )}
-          </div>
-        </li>
-      ))
+      visible.map((item) => {
+        const row = ROW[item.status] ?? { hint: () => '' };
+        return (
+          <li class="cm-list-item" data-listing-id={item.id}>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <p class="font-medium text-plum">
+                  {editable.includes(item.status) ? (
+                    <a href={`/account/listings/${item.id}/edit`} class="hover:underline">
+                      {item.maker} {item.model}
+                    </a>
+                  ) : (
+                    <span>
+                      {item.maker} {item.model}
+                    </span>
+                  )}
+                  <span class="ml-2 rounded-pill border border-line px-2 py-0.5 text-xs font-normal text-plum-soft">
+                    {POST_STATUS_LABELS[item.status] ?? item.status}
+                  </span>
+                </p>
+                <p class:list={['mt-1 text-sm', item.status === 'rejected' ? 'text-danger' : 'text-plum-soft']}>
+                  {row.hint(item.id)}
+                </p>
+              </div>
+              <div class="flex shrink-0 items-center gap-4">
+                {row.action && (
+                  <a href={row.action.href(item.id)} class="cm-btn-secondary text-sm !px-4 !py-2">
+                    {row.action.label}
+                  </a>
+                )}
+                {withdrawable.includes(item.status) && (
+                  <button
+                    type="button"
+                    class="text-sm text-plum-soft hover:text-danger"
+                    data-withdraw-listing={item.id}
+                    data-published={item.status === 'published' ? '1' : undefined}
+                  >
+                    取り下げ
+                  </button>
+                )}
+              </div>
+            </div>
+          </li>
+        );
+      })
     }
   </ul>
 </AccountLayout>
 
 <script>
-  const status = document.getElementById('listing-delete-status');
-
-  const showStatus = (message, isError = false) => {
-    if (!status) return;
-    status.classList.remove('hidden', 'text-danger', 'text-plum-soft');
-    status.classList.add(isError ? 'text-danger' : 'text-plum-soft');
-    status.textContent = message;
+  const statusEl = document.getElementById('listing-row-status');
+  const show = (message: string, isError = false) => {
+    if (!statusEl) return;
+    statusEl.classList.remove('hidden', 'text-danger', 'text-plum-soft');
+    statusEl.classList.add(isError ? 'text-danger' : 'text-plum-soft');
+    statusEl.textContent = message;
   };
 
   document.addEventListener('click', async (event) => {
-    const button = (event.target instanceof Element ? event.target : null)?.closest('button[data-delete-listing]');
-    if (!button) return;
-
-    const listingId = button.getAttribute('data-delete-listing');
-    if (!listingId) return;
-
-    const ok = window.confirm('この売りたい投稿を一覧から保管しますか？データと画像は残ります。');
-    if (!ok) return;
-
-    showStatus('保管中…');
-    const res = await fetch(`/api/listings/${listingId}`, { method: 'DELETE' });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      showStatus(json.error ?? '保管に失敗しました', true);
-      return;
-    }
-
-    const row = document.querySelector(`[data-listing-id="${listingId}"]`);
-    row?.remove();
-    showStatus('保管しました');
-  });
-</script>
-
-<script>
-  document.querySelectorAll<HTMLButtonElement>('[data-restore-id]').forEach((button) =>
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        const res = await fetch(`/api/listings/${button.dataset.restoreId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ restore: true }),
-        });
-        if (res.ok) window.location.reload();
-        else alert('復元できませんでした');
-      } finally {
-        button.disabled = false;
-      }
-    })
-  );
-</script>
-
-<script>
-  document.addEventListener('click', async (event) => {
-    const button = (event.target instanceof Element ? event.target : null)?.closest('button[data-remove-listing]');
+    const button = (event.target instanceof Element ? event.target : null)?.closest('button[data-withdraw-listing]');
     if (!(button instanceof HTMLButtonElement)) return;
-    const listingId = button.getAttribute('data-remove-listing');
+    const listingId = button.dataset.withdrawListing;
     if (!listingId) return;
 
-    const ok = window.confirm(
-      'この売りたい投稿を削除しますか？\n公開ページから取り下げられ、一覧からも消えます。この操作は元に戻せません。'
-    );
-    if (!ok) return;
+    const message = button.dataset.published
+      ? 'この機器の出品を取り下げますか？\n公開ページから外れ、一覧からも消えます。元に戻せません。'
+      : 'この機器の登録を取り下げますか？\n一覧から消えます。';
+    if (!window.confirm(message)) return;
 
-    const status = document.getElementById('listing-delete-status');
-    const show = (message: string, isError = false) => {
-      if (!status) return;
-      status.classList.remove('hidden', 'text-danger', 'text-plum-soft');
-      status.classList.add(isError ? 'text-danger' : 'text-plum-soft');
-      status.textContent = message;
-    };
     button.disabled = true;
-    show('削除中…');
+    show('取り下げ中…');
     const res = await fetch(`/api/listings/${listingId}`, { method: 'DELETE' });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       button.disabled = false;
-      show(json.error ?? '削除に失敗しました', true);
+      show(json.error ?? '取り下げできませんでした', true);
       return;
     }
     document.querySelector(`[data-listing-id="${listingId}"]`)?.remove();
-    show('削除しました');
+    show('取り下げました');
   });
 </script>

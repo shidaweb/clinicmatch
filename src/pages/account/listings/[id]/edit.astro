@@ -3,9 +3,9 @@ export const prerender = false;
 
 import AccountLayout from '~/layouts/AccountLayout.astro';
 import { getProfile } from '~/lib/auth';
-import { createSupabaseServerClient, createSupabaseAdminClient } from '~/lib/supabase/server';
-import { PREFECTURES, POST_STATUS_LABELS } from '~/lib/marketplace';
-import { MARKET_CATEGORIES } from '~/lib/categories';
+import { createSupabaseServerClient } from '~/lib/supabase/server';
+import ListingForm from '~/components/account/ListingForm.astro';
+import { POST_STATUS_LABELS } from '~/lib/marketplace';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile) return Astro.redirect('/auth/login');
@@ -27,466 +27,45 @@ if (!listing || listing.archived_at || !['draft', 'rejected', 'pending_review', 
 // Published listings (migration 0019) and listings under review (migration 0021) are saved in place.
 const isPublished = listing.status === 'published';
 const isPendingReview = listing.status === 'pending_review';
-const saveInPlace = isPublished || isPendingReview;
-const admin = createSupabaseAdminClient(Astro.locals as never);
-const { data: archivedImages, error: archivedError } = await admin
-  .from('listing_images')
-  .select('id,storage_path')
-  .eq('listing_id', id)
-  .not('archived_at', 'is', null)
-  .order('archived_at', { ascending: false });
-
-const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL ?? '';
-const metadata = { title: '出品を編集' };
+const rejection =
+  listing.status === 'rejected'
+    ? (
+        await supabase
+          .from('post_review_events')
+          .select('reason')
+          .eq('listing_id', listing.id)
+          .eq('decision', 'rejected')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      ).data?.reason
+    : null;
+const metadata = { title: '売りたい機器を編集' };
 ---
 
 <AccountLayout
   metadata={metadata}
-  title="出品を編集"
-  subtitle={`ステータス: ${POST_STATUS_LABELS[listing.status] ?? listing.status}`}
+  title={`${listing.maker} ${listing.model}`}
+  subtitle={`状態：${POST_STATUS_LABELS[listing.status] ?? listing.status}`}
   maxWidth="2xl"
 >
-  <a href="/account/listings" class="cm-link text-sm mb-6 inline-block">← 売りたい一覧</a>
-
+  <a href="/account/listings" class="cm-link text-sm mb-4 inline-block">← 売りたい一覧</a>
   {
     isPublished && (
-      <p class="cm-card mb-6 p-4 text-sm text-plum">
-        公開中の出品です。保存した内容と画像の変更はすぐに公開ページへ反映されます。
-      </p>
+      <p class="mb-4 text-sm text-plum-soft">公開中です。保存した内容と写真はすぐ公開ページに反映されます。</p>
     )
   }
   {
     isPendingReview && (
-      <p class="cm-card mb-6 p-4 text-sm text-plum">
-        審査中の出品です。保存すると、修正した内容と画像でそのまま審査を続けます。再提出は不要です。
+      <p class="mb-4 text-sm text-plum-soft">運営が確認中です。直した内容のまま審査が続くので、再申込は不要です。</p>
+    )
+  }
+  {
+    listing.status === 'rejected' && (
+      <p class="mb-4 border-l-2 border-danger pl-3 text-sm text-plum">
+        差し戻し理由：{rejection || '運営へご確認ください'}
       </p>
     )
   }
-
-  <form id="listing-form" class="cm-card p-6 space-y-4">
-    <input type="hidden" name="id" value={listing.id} />
-    <div>
-      <label class="cm-label">カテゴリ</label>
-      <select name="category_slug" required class="cm-input">
-        {
-          MARKET_CATEGORIES.map((c) => (
-            <option value={c.slug} selected={listing.category_slug === c.slug}>
-              {c.name}
-            </option>
-          ))
-        }
-      </select>
-    </div>
-    <div class="grid sm:grid-cols-2 gap-4">
-      <div>
-        <label class="cm-label">メーカー</label>
-        <input id="listing-maker" name="maker" required value={listing.maker} class="cm-input" />
-      </div>
-      <div>
-        <label class="cm-label">機種名</label>
-        <input id="listing-model" name="model" required value={listing.model} class="cm-input" />
-      </div>
-    </div>
-    <div>
-      <label class="cm-label">出品種別</label>
-      <select id="listing-kind" name="listing_kind" class="cm-input">
-        <option value="device" selected={listing.listing_kind === 'device'}>機器本体</option>
-        <option value="consumable_valid" selected={listing.listing_kind === 'consumable_valid'}>消耗品（期限内）</option
-        >
-        <option value="consumable_expired" selected={listing.listing_kind === 'consumable_expired'}
-          >消耗品（期限切れ・研修用）</option
-        >
-      </select>
-    </div>
-    <section
-      id="consumable-fields"
-      class:list={[
-        'rounded-card border border-line bg-cream p-4 space-y-4',
-        listing.listing_kind === 'device' && 'hidden',
-      ]}
-    >
-      <div>
-        <label class="cm-label">消耗品マスタ</label>
-        <select
-          id="consumable-master-id"
-          name="consumable_master_id"
-          class="cm-input"
-          data-initial={listing.consumable_master_id ?? ''}
-        >
-          <option value="">メーカー・機種名に紐づく品目を選択</option>
-        </select>
-      </div>
-      <div class="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label class="cm-label">数量</label>
-          <input name="quantity" type="number" min="1" value={listing.quantity ?? 1} class="cm-input" />
-        </div>
-        <div>
-          <label class="cm-label">開封状態</label>
-          <select name="open_state" class="cm-input">
-            <option value="sealed" selected={listing.open_state === 'sealed' || !listing.open_state}>未開封</option>
-            <option value="opened" selected={listing.open_state === 'opened'}>開封済み</option>
-            <option value="used" selected={listing.open_state === 'used'}>使用済み</option>
-          </select>
-        </div>
-      </div>
-      <div class="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label class="cm-label">有効期限</label>
-          <input name="expiry_date" type="date" value={listing.expiry_date ?? ''} class="cm-input" />
-        </div>
-        <div>
-          <label class="cm-label">残ショット数</label>
-          <input name="remaining_shots" type="number" min="0" value={listing.remaining_shots ?? ''} class="cm-input" />
-        </div>
-      </div>
-      <div class="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label class="cm-label">残寿命（任意）</label>
-          <input name="remaining_life" value={listing.remaining_life ?? ''} class="cm-input" />
-        </div>
-        <div>
-          <label class="cm-label">ロット番号（任意）</label>
-          <input name="lot_number" value={listing.lot_number ?? ''} class="cm-input" />
-        </div>
-      </div>
-      <div>
-        <label class="cm-label">状態補足</label>
-        <textarea name="condition_note" rows="2" class="cm-input">{listing.condition_note ?? ''}</textarea>
-      </div>
-      <label class="inline-flex items-center gap-2 text-sm">
-        <input type="checkbox" name="negotiable" value="true" checked={listing.negotiable === true} />
-        価格は応相談
-      </label>
-      <label class="inline-flex items-center gap-2 text-sm">
-        <input type="checkbox" name="reuse_attestation" value="true" checked={listing.reuse_attestation === true} />
-        再利用・改造品ではないことを確認済み
-      </label>
-    </section>
-    <div class="grid sm:grid-cols-2 gap-4">
-      <div>
-        <label class="cm-label">希望価格（円）</label>
-        <div class="flex items-center gap-2">
-          <input
-            name="asking_price"
-            type="number"
-            min="0"
-            placeholder="下限"
-            value={listing.asking_price ?? ''}
-            class="cm-input"
-          />
-          <span class="text-plum-soft">〜</span>
-          <input
-            name="asking_price_max"
-            type="number"
-            min="0"
-            placeholder="上限（任意）"
-            value={listing.asking_price_max ?? ''}
-            class="cm-input"
-          />
-        </div>
-        <p class="mt-1 text-xs text-plum-soft">1つの金額で出す場合は上限を空欄にしてください。</p>
-      </div>
-      <div>
-        <label class="cm-label">年式</label>
-        <input name="manufacture_year" type="number" value={listing.manufacture_year ?? ''} class="cm-input" />
-      </div>
-    </div>
-    <div class="grid sm:grid-cols-2 gap-4">
-      <div>
-        <label class="cm-label">都道府県</label>
-        <select name="location_prefecture" required class="cm-input">
-          {
-            PREFECTURES.map((pref) => (
-              <option value={pref} selected={pref === listing.location_prefecture}>
-                {pref}
-              </option>
-            ))
-          }
-        </select>
-      </div>
-      <div>
-        <label class="cm-label">市区町村</label>
-        <input name="location_city" required value={listing.location_city} class="cm-input" />
-      </div>
-    </div>
-    <div>
-      <label class="cm-label">説明</label>
-      <textarea name="description" rows="4" class="cm-input">{listing.description ?? ''}</textarea>
-    </div>
-    {
-      saveInPlace ? (
-        <div class="flex gap-3">
-          <button type="submit" name="action" value="draft" class="cm-btn-primary">
-            変更を保存
-          </button>
-        </div>
-      ) : (
-        <div class="flex gap-3">
-          <button
-            type="submit"
-            name="action"
-            value="draft"
-            class="rounded-xl border border-line px-5 py-2.5 text-sm text-plum"
-          >
-            保存
-          </button>
-          <button type="submit" name="action" value="submit" class="cm-btn-primary">
-            審査に提出
-          </button>
-        </div>
-      )
-    }
-    <p id="listing-status" class="text-sm text-plum-soft hidden"></p>
-  </form>
-
-  <div class="mt-8 cm-card p-6">
-    <h2 class="font-heading font-semibold text-plum mb-4">画像</h2>
-    <div id="existing-images" class="grid grid-cols-3 gap-3 mb-4">
-      {
-        (listing.listing_images ?? []).map(
-          (img: { id: string; storage_path: string; is_cover: boolean }) =>
-            supabaseUrl && (
-              <div class="relative rounded-2xl overflow-hidden border border-line bg-cream">
-                <img
-                  src={`${supabaseUrl}/storage/v1/object/public/listing-images/${img.storage_path}`}
-                  alt=""
-                  class="h-24 w-full object-cover"
-                />
-                {img.is_cover && (
-                  <span class="absolute left-1 top-1 rounded-pill bg-rose px-2 py-0.5 text-[10px] text-white">
-                    表紙
-                  </span>
-                )}
-                <div class="absolute inset-x-0 bottom-0 flex gap-1 bg-plum/75 p-1 text-[10px] text-white">
-                  <button type="button" data-role="cover" data-id={img.id} class="rounded bg-white/20 px-1.5 py-0.5">
-                    表紙
-                  </button>
-                  <button type="button" data-role="left" data-id={img.id} class="rounded bg-white/20 px-1.5 py-0.5">
-                    ←
-                  </button>
-                  <button type="button" data-role="right" data-id={img.id} class="rounded bg-white/20 px-1.5 py-0.5">
-                    →
-                  </button>
-                  <button type="button" data-role="delete" data-id={img.id} class="rounded bg-white/20 px-1.5 py-0.5">
-                    一覧から外す
-                  </button>
-                </div>
-              </div>
-            )
-        )
-      }
-      {
-        archivedError && (
-          <p role="alert" class="col-span-3 text-danger">
-            保管画像を取得できませんでした。
-          </p>
-        )
-      }
-      {
-        !!archivedImages?.length && (
-          <details class="col-span-3 mt-3">
-            <summary class="cursor-pointer cm-link">一覧から外した画像（{archivedImages.length}枚）</summary>
-            <div class="grid grid-cols-3 gap-3 mt-3">
-              {archivedImages.map((img) => (
-                <div class="border border-line rounded-xl p-2">
-                  <img
-                    src={`${supabaseUrl}/storage/v1/object/public/listing-images/${img.storage_path}`}
-                    alt="保管中の出品画像"
-                    class="h-24 w-full object-cover"
-                  />
-                  <button type="button" data-role="restore" data-id={img.id} class="cm-link text-sm mt-2">
-                    一覧へ戻す
-                  </button>
-                </div>
-              ))}
-            </div>
-          </details>
-        )
-      }
-    </div>
-    <form id="image-form" class="flex gap-3 items-end">
-      <input type="file" name="file" accept="image/jpeg,image/png,image/webp" required class="text-sm text-plum" />
-      <button type="submit" class="cm-btn-primary text-sm !px-4 !py-2">アップロード</button>
-    </form>
-    <p id="image-status" class="text-sm text-plum-soft mt-2 hidden"></p>
-  </div>
+  <ListingForm listing={listing} />
 </AccountLayout>
-
-<script define:vars={{ listingId: listing.id, saveInPlace }}>
-  // 注意: define:vars 付きスクリプトはインライン扱いで TypeScript が変換されない。
-  // TS構文（type / as / 型注釈）を書くとブラウザで SyntaxError になり
-  // ページ内のJSが全て動かなくなるため、必ずプレーンJSで書くこと。
-  const form = document.getElementById('listing-form');
-  const status = document.getElementById('listing-status');
-  const listingKindSelect = document.getElementById('listing-kind');
-  const categorySelect = form?.querySelector('select[name="category_slug"]');
-  const makerInput = document.getElementById('listing-maker');
-  const modelInput = document.getElementById('listing-model');
-  const consumableFields = document.getElementById('consumable-fields');
-  const masterSelect = document.getElementById('consumable-master-id');
-  let masterItems = [];
-
-  const isConsumable = () => (listingKindSelect?.value ?? 'device') !== 'device';
-  const syncConsumableVisibility = () => {
-    const visible = isConsumable();
-    consumableFields?.classList.toggle('hidden', !visible);
-    if (masterSelect) masterSelect.required = visible;
-  };
-  const renderMasterOptions = () => {
-    if (!masterSelect) return;
-    const selected = masterSelect.value || masterSelect.dataset.initial || '';
-    masterSelect.innerHTML = '<option value="">メーカー・機種名に紐づく品目を選択</option>';
-    for (const item of masterItems) {
-      const option = document.createElement('option');
-      option.value = item.id;
-      option.textContent = item.name;
-      option.selected = item.id === selected;
-      masterSelect.appendChild(option);
-    }
-    masterSelect.dataset.initial = '';
-  };
-  const loadMasterOptions = async () => {
-    if (!isConsumable()) return;
-    const params = new URLSearchParams();
-    if (categorySelect?.value) params.set('category', categorySelect.value);
-    if (makerInput?.value.trim()) params.set('maker', makerInput.value.trim());
-    if (modelInput?.value.trim()) params.set('model', modelInput.value.trim());
-    const res = await fetch(`/api/consumables/master?${params.toString()}`);
-    const json = await res.json().catch(() => ({ items: [] }));
-    masterItems = json.items ?? [];
-    renderMasterOptions();
-  };
-
-  listingKindSelect?.addEventListener('change', async () => {
-    syncConsumableVisibility();
-    await loadMasterOptions();
-  });
-  categorySelect?.addEventListener('change', loadMasterOptions);
-  makerInput?.addEventListener('change', loadMasterOptions);
-  modelInput?.addEventListener('change', loadMasterOptions);
-
-  form?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const submitter = e.submitter?.value ?? 'draft';
-    const fd = new FormData(form);
-    const data = Object.fromEntries(fd);
-    data.negotiable = fd.has('negotiable');
-    data.reuse_attestation = fd.has('reuse_attestation');
-    // 公開中・審査中の出品は審査に再提出せず、その場で保存する
-    data.submit = !saveInPlace && submitter === 'submit';
-    status.classList.remove('hidden');
-    status.textContent = '保存中…';
-    const res = await fetch(`/api/listings/${listingId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
-    const json = await res.json();
-    status.textContent = res.ok ? '保存しました' : (json.error ?? '失敗しました');
-    if (res.ok && submitter === 'submit') window.location.href = '/account/listings';
-  });
-
-  syncConsumableVisibility();
-  loadMasterOptions();
-
-  const imageForm = document.getElementById('image-form');
-  const imageStatus = document.getElementById('image-status');
-  const imageGrid = document.getElementById('existing-images');
-  const imageOrder = Array.from(imageGrid?.querySelectorAll('button[data-role="cover"][data-id]') ?? [])
-    .map((button) => button.getAttribute('data-id'))
-    .filter((id) => !!id);
-
-  const updateOrder = async (order) => {
-    await requestImageAction(`/api/listings/${listingId}/images`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order }),
-    });
-  };
-
-  const actionKeys = new Map();
-  const requestImageAction = async (path, options = {}) => {
-    const signature = path + (options.method ?? '') + (options.body ?? '');
-    if (!actionKeys.has(signature)) actionKeys.set(signature, crypto.randomUUID());
-    const res = await fetch(path, {
-      ...options,
-      headers: { ...options.headers, 'Idempotency-Key': actionKeys.get(signature) },
-    });
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(json.error ?? '画像操作に失敗しました');
-    return json;
-  };
-
-  imageGrid?.addEventListener('click', async (e) => {
-    const button = e.target.closest('button[data-role][data-id]');
-    if (!button) return;
-    const imageId = button.getAttribute('data-id');
-    const role = button.getAttribute('data-role');
-    if (!imageId || !role) return;
-
-    try {
-      imageStatus.classList.remove('hidden');
-      imageStatus.textContent = '更新中…';
-
-      if (role === 'restore') {
-        await requestImageAction(`/api/listings/${listingId}/images/${imageId}`, { method: 'PATCH' });
-        window.location.reload();
-        return;
-      }
-      if (role === 'delete') {
-        await requestImageAction(`/api/listings/${listingId}/images/${imageId}`, { method: 'DELETE' });
-        window.location.reload();
-        return;
-      }
-      if (role === 'cover') {
-        await requestImageAction(`/api/listings/${listingId}/images`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ coverId: imageId }),
-        });
-        window.location.reload();
-        return;
-      }
-
-      const index = imageOrder.indexOf(imageId);
-      if (index < 0) return;
-      const target = role === 'left' ? index - 1 : index + 1;
-      if (target < 0 || target >= imageOrder.length) return;
-      const nextOrder = [...imageOrder];
-      [nextOrder[index], nextOrder[target]] = [nextOrder[target], nextOrder[index]];
-      await updateOrder(nextOrder);
-      window.location.reload();
-    } catch (error) {
-      imageStatus.textContent = error instanceof Error ? error.message : '失敗しました';
-    }
-  });
-
-  let imageKey = crypto.randomUUID();
-  let imageSaving = false;
-  imageForm?.addEventListener('change', () => {
-    imageKey = crypto.randomUUID();
-  });
-  imageForm?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (imageSaving) return;
-    imageSaving = true;
-    imageStatus.classList.remove('hidden');
-    imageStatus.textContent = 'アップロード中…';
-    try {
-      const fd = new FormData(imageForm);
-      const res = await fetch(`/api/listings/${listingId}`, {
-        method: 'POST',
-        headers: { 'Idempotency-Key': imageKey },
-        body: fd,
-      });
-      const json = await res.json();
-      if (res.ok) window.location.reload();
-      else imageStatus.textContent = json.error ?? '失敗しました';
-    } catch {
-      imageStatus.textContent = '通信に失敗しました。同じ画像で再試行できます。';
-    } finally {
-      imageSaving = false;
-    }
-  });
-</script>

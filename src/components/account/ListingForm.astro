@@ -1,0 +1,305 @@
+---
+// 売りたい機器の新規登録と編集で共通のフォーム。
+// 最初に見せるのは写真・カテゴリ・メーカー・機種名・希望価格・所在地だけにし、
+// それ以外は「詳しく入力する（任意）」にたたむ。
+import { PREFECTURES } from '~/lib/marketplace';
+import { MARKET_CATEGORIES } from '~/lib/categories';
+
+type ListingImage = { id: string; storage_path: string; is_cover: boolean; sort_order?: number | null };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- listings の行をそのまま受け取る
+type Listing = Record<string, any> & { listing_images?: ListingImage[] };
+
+interface Props {
+  listing?: Listing | null;
+  org?: { prefecture?: string; city?: string } | null;
+}
+
+const { listing = null, org = null } = Astro.props;
+const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL ?? '';
+const status: string = listing?.status ?? 'new';
+const saveInPlace = status === 'pending_review' || status === 'published';
+const images = [...(listing?.listing_images ?? [])]
+  .sort((a, b) => Number(b.is_cover) - Number(a.is_cover) || (a.sort_order ?? 0) - (b.sort_order ?? 0))
+  .map((img) => ({
+    id: img.id,
+    url: supabaseUrl ? `${supabaseUrl}/storage/v1/object/public/listing-images/${img.storage_path}` : '',
+  }));
+const kind: string = listing?.listing_kind ?? 'device';
+const isConsumable = kind !== 'device';
+const hasPriceRange = listing?.asking_price_max != null;
+const hasDetails = Boolean(
+  isConsumable ||
+    listing?.manufacture_year ||
+    (listing?.maker_maintenance && listing.maker_maintenance !== 'unknown') ||
+    (listing?.maintenance_transferable && listing.maintenance_transferable !== 'unknown') ||
+    listing?.has_accessories ||
+    listing?.accessories_detail ||
+    listing?.description
+);
+const selectedPrefecture = listing?.location_prefecture ?? org?.prefecture ?? '';
+const v = (value: unknown) => (value == null ? '' : String(value));
+---
+
+<form
+  id="listing-form"
+  class="cm-card p-6 space-y-5"
+  data-listing-id={listing?.id ?? ''}
+  data-status={status}
+  data-images={JSON.stringify(images)}
+>
+  <section>
+    <p class="cm-label">写真</p>
+    <input id="listing-image-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+    <div id="listing-image-grid" class="mt-2 grid grid-cols-3 gap-2 sm:gap-3"></div>
+    <p class="mt-2 text-xs text-plum-soft">
+      最大10枚。1枚目が表紙になります。院名・連絡先・人物が写らない写真をご利用ください。
+    </p>
+    <p id="listing-image-status" class="mt-1 text-xs hidden" role="status"></p>
+  </section>
+
+  <div>
+    <label class="cm-label" for="listing-category">カテゴリ</label>
+    <select id="listing-category" name="category_slug" required class="cm-input">
+      {
+        MARKET_CATEGORIES.map((c) => (
+          <option value={c.slug} selected={listing?.category_slug === c.slug}>
+            {c.name}
+          </option>
+        ))
+      }
+    </select>
+  </div>
+  <div class="grid sm:grid-cols-2 gap-4">
+    <div>
+      <label class="cm-label" for="listing-maker">メーカー</label>
+      <input id="listing-maker" name="maker" required value={v(listing?.maker)} class="cm-input" />
+    </div>
+    <div>
+      <label class="cm-label" for="listing-model">機種名</label>
+      <input id="listing-model" name="model" required value={v(listing?.model)} class="cm-input" />
+    </div>
+  </div>
+
+  <div>
+    <label class="cm-label" for="listing-price">希望価格（円・任意）</label>
+    <div class="flex items-center gap-2">
+      <input
+        id="listing-price"
+        name="asking_price"
+        type="number"
+        min="0"
+        inputmode="numeric"
+        placeholder="未定なら空欄でOK"
+        value={v(listing?.asking_price)}
+        class="cm-input"
+      />
+      <span id="price-range-sep" class:list={['text-plum-soft', !hasPriceRange && 'hidden']}>〜</span>
+      <input
+        id="listing-price-max"
+        name="asking_price_max"
+        type="number"
+        min="0"
+        inputmode="numeric"
+        placeholder="上限"
+        value={v(listing?.asking_price_max)}
+        class:list={['cm-input', !hasPriceRange && 'hidden']}
+      />
+    </div>
+    <button type="button" id="price-range-toggle" class="cm-link mt-1 text-xs">
+      {hasPriceRange ? '1つの金額にする' : '金額に幅を持たせる'}
+    </button>
+  </div>
+
+  <div class="grid sm:grid-cols-2 gap-4">
+    <div>
+      <label class="cm-label" for="listing-prefecture">所在地（都道府県）</label>
+      <select id="listing-prefecture" name="location_prefecture" required class="cm-input">
+        {
+          PREFECTURES.map((pref) => (
+            <option value={pref} selected={pref === selectedPrefecture}>
+              {pref}
+            </option>
+          ))
+        }
+      </select>
+    </div>
+    <div>
+      <label class="cm-label" for="listing-city">市区町村</label>
+      <input
+        id="listing-city"
+        name="location_city"
+        required
+        value={v(listing?.location_city ?? org?.city)}
+        class="cm-input"
+      />
+    </div>
+  </div>
+
+  <details id="listing-details" class="rounded-card border border-line" open={hasDetails}>
+    <summary class="cursor-pointer select-none px-4 py-3 text-sm font-medium text-plum">
+      詳しく入力する（任意）
+      <span class="ml-1 text-xs font-normal text-plum-soft">年式・保守・付属品・説明・消耗品の情報</span>
+    </summary>
+    <div class="space-y-5 border-t border-line p-4">
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="cm-label" for="listing-kind">出品種別</label>
+          <select id="listing-kind" name="listing_kind" class="cm-input">
+            <option value="device" selected={kind === 'device'}>機器本体</option>
+            <option value="consumable_valid" selected={kind === 'consumable_valid'}>消耗品（期限内）</option>
+            <option value="consumable_expired" selected={kind === 'consumable_expired'}
+              >消耗品（期限切れ・研修用）</option
+            >
+          </select>
+        </div>
+        <div>
+          <label class="cm-label" for="listing-year">年式</label>
+          <input
+            id="listing-year"
+            name="manufacture_year"
+            type="number"
+            inputmode="numeric"
+            value={v(listing?.manufacture_year)}
+            class="cm-input"
+          />
+        </div>
+      </div>
+
+      <section
+        id="consumable-fields"
+        class:list={['rounded-card border border-line bg-cream p-4 space-y-4', !isConsumable && 'hidden']}
+      >
+        <div>
+          <label class="cm-label" for="consumable-master-id">消耗品マスタ</label>
+          <select
+            id="consumable-master-id"
+            name="consumable_master_id"
+            class="cm-input"
+            data-initial={v(listing?.consumable_master_id)}
+          >
+            <option value="">メーカー・機種名に紐づく品目を選択</option>
+          </select>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="cm-label">数量</label>
+            <input name="quantity" type="number" min="1" value={v(listing?.quantity ?? 1)} class="cm-input" />
+          </div>
+          <div>
+            <label class="cm-label" for="open-state">開封状態</label>
+            <select id="open-state" name="open_state" class="cm-input">
+              <option value="sealed" selected={!listing?.open_state || listing.open_state === 'sealed'}>未開封</option>
+              <option value="opened" selected={listing?.open_state === 'opened'}>開封済み</option>
+              <option value="used" selected={listing?.open_state === 'used'}>使用済み</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="cm-label" for="expiry-date">有効期限</label>
+            <input id="expiry-date" name="expiry_date" type="date" value={v(listing?.expiry_date)} class="cm-input" />
+          </div>
+          <div>
+            <label class="cm-label" for="remaining-shots">残ショット数</label>
+            <input
+              id="remaining-shots"
+              name="remaining_shots"
+              type="number"
+              min="0"
+              value={v(listing?.remaining_shots)}
+              class="cm-input"
+            />
+          </div>
+        </div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="cm-label">残寿命（任意）</label>
+            <input
+              name="remaining_life"
+              value={v(listing?.remaining_life)}
+              class="cm-input"
+              placeholder="例: 残200ショット / 残40時間"
+            />
+          </div>
+          <div>
+            <label class="cm-label">ロット番号（任意）</label>
+            <input name="lot_number" value={v(listing?.lot_number)} class="cm-input" />
+          </div>
+        </div>
+        <div>
+          <label class="cm-label">状態補足</label>
+          <textarea name="condition_note" rows="2" class="cm-input">{v(listing?.condition_note)}</textarea>
+        </div>
+        <label class="inline-flex items-center gap-2 text-sm">
+          <input type="checkbox" name="negotiable" value="true" checked={listing?.negotiable === true} />
+          価格は応相談
+        </label>
+        <label id="reuse-attestation-wrap" class="hidden inline-flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            id="reuse-attestation"
+            name="reuse_attestation"
+            value="true"
+            checked={listing?.reuse_attestation === true}
+          />
+          再利用・改造品ではないことを確認しました
+        </label>
+        <p id="consumable-preview" class="rounded-lg bg-ivory px-3 py-2 text-xs text-plum-soft"></p>
+        <p id="consumable-warning" class="hidden text-xs text-danger"></p>
+      </section>
+
+      <div class="grid sm:grid-cols-2 gap-4">
+        <div>
+          <label class="cm-label">メーカー保守</label>
+          <select name="maker_maintenance" class="cm-input">
+            <option value="unknown" selected={!listing?.maker_maintenance || listing.maker_maintenance === 'unknown'}
+              >不明</option
+            >
+            <option value="yes" selected={listing?.maker_maintenance === 'yes'}>あり</option>
+            <option value="no" selected={listing?.maker_maintenance === 'no'}>なし</option>
+          </select>
+        </div>
+        <div>
+          <label class="cm-label">保守引継ぎ</label>
+          <select name="maintenance_transferable" class="cm-input">
+            <option
+              value="unknown"
+              selected={!listing?.maintenance_transferable || listing.maintenance_transferable === 'unknown'}
+              >不明</option
+            >
+            <option value="yes" selected={listing?.maintenance_transferable === 'yes'}>可</option>
+            <option value="no" selected={listing?.maintenance_transferable === 'no'}>不可</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="inline-flex items-center gap-2 text-sm">
+          <input type="checkbox" name="has_accessories" value="true" checked={listing?.has_accessories === true} />
+          付属品あり
+        </label>
+        <textarea name="accessories_detail" rows="2" class="cm-input mt-2" placeholder="付属品の内容（任意）"
+          >{v(listing?.accessories_detail)}</textarea
+        >
+      </div>
+      <div>
+        <label class="cm-label">説明</label>
+        <textarea name="description" rows="4" class="cm-input">{v(listing?.description)}</textarea>
+      </div>
+    </div>
+  </details>
+
+  <div class="sticky bottom-0 -mx-6 px-6 py-4 bg-ivory border-t border-line">
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="submit" class="cm-btn-primary text-sm">
+        {saveInPlace ? '変更を保存' : status === 'rejected' ? '直して再申込' : '出品を申し込む'}
+      </button>
+      <span id="listing-autosave" class="text-xs text-plum-soft" aria-live="polite"></span>
+    </div>
+    <p id="listing-status" class="mt-2 text-sm text-plum-soft hidden" role="status"></p>
+  </div>
+</form>
+
+<script>
+  import { initListingForm } from '~/scripts/listing-form';
+  initListingForm();
+</script>

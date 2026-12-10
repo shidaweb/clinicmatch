@@ -18,6 +18,7 @@ const pageUrl = (n: number) => {
   return `?${p}`;
 };
 const queues = [
+  { key: 'review', label: '審査待ち' },
   { key: 'overdue', label: '期限超過' },
   { key: 'today', label: '今日が期限' },
   { key: 'unassigned', label: '担当未割当' },
@@ -79,7 +80,8 @@ const stateLabels: Record<string, string> = {
     <nav aria-label="一覧の範囲">
       <a href="/admin" aria-current={todayOnly ? 'page' : undefined}>今日の対応</a><a
         href="/admin/crm"
-        aria-current={!todayOnly ? 'page' : undefined}>全案件</a>
+        aria-current={!todayOnly ? 'page' : undefined}>全案件</a
+      >
     </nav>
     <span
       >{currentQueue?.label || (todayOnly ? '期限到来・予定未設定' : '下書き・完了を含む')}{
@@ -107,7 +109,8 @@ const stateLabels: Record<string, string> = {
               {label}
             </option>
           ))
-        }</select>
+        }</select
+      >
     </div>
     <div>
       <label for="crm-status">対応状態</label><select id="crm-status" class="cm-input" name="status"
@@ -117,7 +120,8 @@ const stateLabels: Record<string, string> = {
               {label}
             </option>
           ))
-        }</select>
+        }</select
+      >
     </div>
     <div>
       <label for="crm-owner">運営担当</label><select id="crm-owner" class="cm-input" name="owner"
@@ -131,7 +135,8 @@ const stateLabels: Record<string, string> = {
                 {str(m.full_name) || m.id.slice(0, 8)}
               </option>
             ))
-        }</select>
+        }</select
+      >
     </div>
     <button class="cm-btn-primary" type="submit">絞り込む</button>
   </form>
@@ -258,7 +263,7 @@ const stateLabels: Record<string, string> = {
   }
   .crm-queues {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     border-top: 1px solid var(--line);
     border-bottom: 1px solid var(--line);
   }
@@ -487,7 +492,7 @@ const stateLabels: Record<string, string> = {
     .crm-queues a {
       padding: 14px 12px !important;
     }
-    .crm-queues a:nth-child(2) {
+    .crm-queues a:nth-child(2n) {
       border-right: 0;
     }
     .crm-queues a:nth-child(-n + 2) {

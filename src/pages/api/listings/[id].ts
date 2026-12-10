@@ -295,19 +295,27 @@ export const DELETE: APIRoute = async ({ params, cookies, locals }) => {
       .eq('status', 'published')
       .is('archived_at', null)
       .select('id');
-    if (removeError) return json({ error: '削除できませんでした。時間をおいて再度お試しください。' }, 503);
+    if (removeError) return json({ error: '取り下げできませんでした。時間をおいて再度お試しください。' }, 503);
     if (!removed?.length) return json({ error: '状態が変更されました。再読み込みしてください' }, 409);
     return json({ success: true, id: params.id, deleted: true });
   }
+  // Drafts, rejected posts and posts under review are withdrawn by archiving them.
+  // A post under review goes back to draft so it leaves the review queue.
+  const withdrawable = ['draft', 'rejected', 'pending_review'];
+  if (!post || !withdrawable.includes(post.status))
+    return json({ error: '取引中の投稿は取り下げできません。運営にお問い合わせください。' }, 409);
   const { data, error } = await admin
     .from('listings')
-    .update({ archived_at: new Date().toISOString() })
+    .update({
+      archived_at: new Date().toISOString(),
+      ...(post.status === 'pending_review' ? { status: 'draft' } : {}),
+    })
     .eq('id', params.id!)
     .eq('seller_org_id', profile.org_id)
-    .in('status', ['draft', 'rejected'])
+    .eq('status', post.status)
     .is('archived_at', null)
     .select('id');
-  if (error) return json({ error: '保管できませんでした。投稿は削除していません。' }, 503);
-  if (!data?.length) return json({ error: '下書き・差し戻しの投稿のみ保管できます。' }, 409);
+  if (error) return json({ error: '取り下げできませんでした。時間をおいて再度お試しください。' }, 503);
+  if (!data?.length) return json({ error: '状態が変更されました。再読み込みしてください' }, 409);
   return json({ success: true, id: params.id });
 };
