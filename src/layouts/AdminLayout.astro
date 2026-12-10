@@ -32,7 +32,12 @@ const { metadata, title, subtitle, maxWidth = '5xl', back } = Astro.props;
 const hasActions = Astro.slots.has('actions');
 ---
 
-<Layout metadata={{ ...metadata, robots: { index: false, follow: false } }}>
+<!--
+  運営画面は ClientRouter を使わず、リンクは毎回ふつうに読み込む。
+  iPhone の Safari で、ClientRouter 経由のページ移動（受信箱・機器・会員など）が反応しないことがあったため。
+  ページごとのスクリプトも、ページを開くたびに確実に動く。
+-->
+<Layout metadata={{ ...metadata, robots: { index: false, follow: false } }} clientRouter={false}>
   <div class="admin-shell">
     <a href="#admin-content" class="admin-skip">本文へ移動</a>
     <header class="admin-topbar">

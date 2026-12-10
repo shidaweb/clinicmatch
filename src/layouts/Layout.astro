@@ -22,9 +22,11 @@ import type { MetaData as MetaDataType } from '~/types';
 
 export interface Props {
   metadata?: MetaDataType;
+  /** ページ移動を ClientRouter（ビュー遷移）で行うか。運営画面は false（毎回ふつうに読み込む） */
+  clientRouter?: boolean;
 }
 
-const { metadata = {} } = Astro.props;
+const { metadata = {}, clientRouter = true } = Astro.props;
 const { language, textDirection } = I18N;
 ---
 
@@ -48,7 +50,7 @@ const { language, textDirection } = I18N;
     <Analytics />
 
     <!-- Comment the line below to disable View Transitions -->
-    <ClientRouter fallback="swap" />
+    {clientRouter && <ClientRouter fallback="swap" />}
   </head>
 
   <body class="antialiased text-default bg-page">
