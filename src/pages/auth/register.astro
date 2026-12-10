@@ -11,9 +11,6 @@ const sessionUser = hasSupabaseConfig(Astro.locals as never)
   : null;
 const resuming = Boolean(sessionUser && Astro.url.searchParams.has('complete'));
 const metadata = { title: '会員登録', showConsultBlock: false, robots: { index: false, follow: true } };
-const initialTradeSide = ['sell', 'buy', 'both'].includes(Astro.url.searchParams.get('trade_side') ?? '')
-  ? (Astro.url.searchParams.get('trade_side') as 'sell' | 'buy' | 'both')
-  : 'both';
 ---
 
 <Layout metadata={metadata}>
@@ -21,10 +18,10 @@ const initialTradeSide = ['sell', 'buy', 'both'].includes(Astro.url.searchParams
     <div class="max-w-2xl mx-auto px-4 sm:px-6">
       <h1 class="cm-heading text-3xl font-bold mb-2">{resuming ? '会員情報の登録を再開' : '会員登録'}</h1>
       <p class="text-plum-soft mb-2">
-        登録すると、機器の出品・購入希望の投稿と、相手との<strong>コメント（取引相談）</strong>ができます。
+        1つのアカウントで、機器の出品と在庫への問い合わせの両方ができます。登録は無料です。
       </p>
       <p class="text-plum-soft mb-8 text-sm">
-        登録後、運営が投稿内容と取引条件を確認し、売り手・買い手の間を仲介します。番号の入力だけでは事業者確認は完了しません。
+        やり取りの相手は運営だけです。組織名や連絡先が相手に伝わるのは、双方が合意したあとです。出品は運営が内容を確認してから公開します。
       </p>
 
       <form data-resuming={resuming} id="register-form" class="cm-card p-6 space-y-4" novalidate>
@@ -82,7 +79,7 @@ const initialTradeSide = ['sell', 'buy', 'both'].includes(Astro.url.searchParams
             </label>
           </div>
           <p class="mt-2 text-xs leading-relaxed text-plum-soft">
-            法人は法人番号、個人はインボイス登録番号が必要です。
+            個人開業の方も登録できます。法人は法人番号、個人はインボイス登録番号で確認します。
           </p>
         </fieldset>
         <div id="corporate-fields" hidden>
@@ -138,35 +135,6 @@ const initialTradeSide = ['sell', 'buy', 'both'].includes(Astro.url.searchParams
             {PREFECTURES.map((pref) => <option value={pref}>{pref}</option>)}
           </select>
         </div>
-        <div>
-          <label class="cm-label" for="city">市区町村</label>
-          <input id="city" name="city" required placeholder="例：渋谷区" class="cm-input" />
-        </div>
-        <h2 class="customer-form-heading">利用時の表示・目的</h2>
-        <div>
-          <label class="cm-label" for="display_name">表示名</label>
-          <input id="display_name" name="display_name" required class="cm-input" placeholder="例：東京の機器担当" />
-          <p class="mt-1 text-xs text-plum-soft">
-            投稿・コメントで相手に表示される名前です。組織名・実名・電話番号を含まない名前にしてください。
-          </p>
-        </div>
-        <fieldset>
-          <legend class="cm-label">取引区分</legend>
-          <div class="flex gap-4 text-sm">
-            <label class="inline-flex items-center gap-1">
-              <input type="radio" name="trade_side" value="sell" required checked={initialTradeSide === 'sell'} />
-              売りたい
-            </label>
-            <label class="inline-flex items-center gap-1">
-              <input type="radio" name="trade_side" value="buy" checked={initialTradeSide === 'buy'} />
-              買いたい
-            </label>
-            <label class="inline-flex items-center gap-1">
-              <input type="radio" name="trade_side" value="both" checked={initialTradeSide === 'both'} />
-              両方
-            </label>
-          </div>
-        </fieldset>
         <button type="submit" class="cm-btn-primary w-full">登録する</button>
         <p id="register-status" class="text-sm text-plum-soft hidden" role="alert"></p>
       </form>
@@ -244,9 +212,6 @@ const initialTradeSide = ['sell', 'buy', 'both'].includes(Astro.url.searchParams
       const name = String(raw.get('name') ?? '').trim();
       const fullName = String(raw.get('full_name') ?? '').trim();
       const prefecture = String(raw.get('prefecture') ?? '').trim();
-      const city = String(raw.get('city') ?? '').trim();
-      const displayName = String(raw.get('display_name') ?? '').trim();
-      const tradeSide = String(raw.get('trade_side') ?? '').trim();
 
       if (!email) {
         showError('メールアドレスを入力してください');
@@ -275,18 +240,6 @@ const initialTradeSide = ['sell', 'buy', 'both'].includes(Astro.url.searchParams
       }
       if (!prefecture) {
         showError('都道府県を選択してください');
-        return;
-      }
-      if (!city) {
-        showError('市区町村を入力してください');
-        return;
-      }
-      if (!displayName) {
-        showError('表示名を入力してください');
-        return;
-      }
-      if (!['sell', 'buy', 'both'].includes(tradeSide)) {
-        showError('取引区分を選択してください');
         return;
       }
 

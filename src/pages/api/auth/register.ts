@@ -38,8 +38,9 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
   const prefecture = String(body.prefecture ?? '').trim();
   const city = String(body.city ?? '').trim();
   const fullName = String(body.full_name ?? '').trim();
-  const displayName = String(body.display_name ?? '').trim();
-  const tradeSide = String(body.trade_side ?? 'both').trim();
+  const displayName = String(body.display_name ?? '').trim() || null;
+  // 1つのアカウントで出品も購入もできるので、取引区分は聞かない
+  const tradeSide = 'both';
 
   const admin = createSupabaseAdminClient(locals as never);
 

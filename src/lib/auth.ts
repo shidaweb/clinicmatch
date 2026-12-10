@@ -163,7 +163,6 @@ export function validateRegisterPayload(body: Record<string, unknown>): string |
   const prefecture = String(body.prefecture ?? '').trim();
   const city = String(body.city ?? '').trim();
   const displayName = String(body.display_name ?? '').trim();
-  const tradeSide = String(body.trade_side ?? '').trim();
 
   if (!email) return 'メールアドレスを入力してください';
   if (!isEmail(email)) return 'メールアドレスの形式を確認してください';
@@ -174,9 +173,6 @@ export function validateRegisterPayload(body: Record<string, unknown>): string |
   if (!name) return body.account_type === 'individual' ? '氏名または屋号を入力してください' : '法人名を入力してください';
   if (!fullName) return '担当者名を入力してください';
   if (!prefecture) return '都道府県を選択してください';
-  if (!city) return '市区町村を入力してください';
-  if (!displayName) return '表示名を入力してください';
-  if (!['sell', 'buy', 'both'].includes(tradeSide)) return '取引区分を選択してください';
   if ([name, fullName, city, displayName].some((v) => v.length > 100))
     return '氏名・組織名・所在地は100文字以内で入力してください';
 
