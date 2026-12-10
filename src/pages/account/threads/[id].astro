@@ -95,13 +95,15 @@ if (thread.contact_disclosed && isParticipant) {
   }
 }
 
-const threadTitle = thread.kind === 'qa' ? 'コメント（取引相談）' : '仲介メッセージ';
-const threadSubtitle = thread.kind === 'mediation' ? '運営が仲介中です。匿名のままやり取りできます。' : undefined;
-const metadata = { title: thread.kind === 'qa' ? 'コメント（取引相談）' : '仲介メッセージ' };
+const threadTitle = '運営とのやり取り';
+const threadSubtitle = isAdmin
+  ? undefined
+  : 'ここに書いた内容は運営だけが読みます。運営からのメールに返信しても、ここに記録されます。';
+const metadata = { title: threadTitle };
 ---
 
 <AccountLayout metadata={metadata} title={threadTitle} subtitle={threadSubtitle} maxWidth="3xl">
-  <a href="/account/threads" class="cm-link text-sm mb-6 inline-block">← メッセージ一覧</a>
+  <a href="/account" class="cm-link text-sm mb-6 inline-block">← マイページ</a>
 
   {
     thread.contact_disclosed && (

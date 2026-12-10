@@ -1,0 +1,7 @@
+name = "clinicmatch-email-inbound"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+INBOUND_URL = "https://clinicmatch.org/api/inbound/email"
+# INBOUND_EMAIL_SECRET は `wrangler secret put INBOUND_EMAIL_SECRET` で登録する

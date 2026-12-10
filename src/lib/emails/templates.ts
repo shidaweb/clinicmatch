@@ -314,16 +314,24 @@ export function commentToAdmin(params: {
 
 // --- 新着メッセージ ---
 
-export function newMessageToUser(siteUrl: string, params: { threadId: string }): EmailContent {
+export function newMessageToUser(
+  siteUrl: string,
+  params: { threadId: string; body?: string; canReply?: boolean }
+): EmailContent {
+  const bodyLines = (params.body ?? '').split(/\n/).filter((line) => line.trim());
   return {
-    subject: '【クリニックマッチ】新着メッセージがあります',
+    subject: '【クリニックマッチ】運営からのご連絡',
     html: renderEmail({
-      heading: '新着メッセージがあります',
-      paragraphs: [
-        'やり取り中のスレッドに新しいメッセージが届きました。',
-        '内容はマイページからご確認ください。',
-      ],
-      button: { label: 'スレッドを開く', url: `${siteUrl}/account/threads/${params.threadId}` },
+      heading: '運営からのご連絡',
+      paragraphs: bodyLines.length
+        ? [
+            ...bodyLines,
+            params.canReply
+              ? 'このメールにそのまま返信すると、運営に届きます。'
+              : 'ご返信はマイページのやり取りからお願いします。',
+          ]
+        : ['やり取り中の件で、運営から新しい連絡があります。', '内容はマイページからご確認ください。'],
+      button: { label: 'マイページで見る', url: `${siteUrl}/account/threads/${params.threadId}` },
       note: DEFAULT_NOTE,
     }),
   };

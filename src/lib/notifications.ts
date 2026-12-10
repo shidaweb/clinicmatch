@@ -43,7 +43,8 @@ export async function sendEmail(
   to: string[],
   subject: string,
   html: string,
-  locals?: RuntimeLocals
+  locals?: RuntimeLocals,
+  options: { replyTo?: string | null } = {}
 ): Promise<boolean> {
   const recipients = to.filter(Boolean);
   if (recipients.length === 0) return false;
@@ -66,6 +67,7 @@ export async function sendEmail(
         to: recipients,
         subject,
         html,
+        ...(options.replyTo ? { reply_to: options.replyTo } : {}),
       }),
     });
 
@@ -92,8 +94,9 @@ export async function sendUserEmail(
   to: string,
   subject: string,
   html: string,
-  locals?: RuntimeLocals
+  locals?: RuntimeLocals,
+  options: { replyTo?: string | null } = {}
 ): Promise<boolean> {
   if (!to) return false;
-  return sendEmail([to], subject, html, locals);
+  return sendEmail([to], subject, html, locals, options);
 }
