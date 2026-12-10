@@ -38,11 +38,12 @@ const searchCategories = categories.filter((item) => item.slug !== 'consumables'
 const flowSteps = [
   {
     num: '1',
+    image: 'device-body-room',
     title: '機器をさがして問い合わせる',
     desc: '気になる機器があれば運営に問い合わせます。保守や付属品の質問もできます。',
   },
-  { num: '2', title: '運営が条件をまとめる', desc: '価格や引き渡し時期は、運営が売り手と買い手それぞれとメールでやり取りして調整します。' },
-  { num: '3', title: '合意したら契約', desc: '契約書のひな形は運営が用意します。合意後に、相手の連絡先を運営からお伝えします。' },
+  { num: '2', image: 'contact-mail', title: '運営が条件をまとめる', desc: '価格や引き渡し時期は、運営が売り手と買い手それぞれとメールでやり取りして調整します。' },
+  { num: '3', image: 'deal-signing', title: '合意したら契約', desc: '契約書のひな形は運営が用意します。合意後に、相手の連絡先を運営からお伝えします。' },
 ];
 
 const promises = [
@@ -73,14 +74,13 @@ const promises = [
           </div>
           <figure class="home-equipment-visual">
             <img
-              src="/images/equipment/treatment-hero-1440.webp"
-              srcset="/images/equipment/treatment-hero-768.webp 768w, /images/equipment/treatment-hero-1440.webp 1440w"
+              src="/images/trust/hero-clinic-room-1600.webp"
+              srcset="/images/trust/hero-clinic-room-800.webp 800w, /images/trust/hero-clinic-room-1600.webp 1600w"
               sizes="(min-width: 1280px) 680px, (min-width: 768px) 54vw, 100vw"
-              width="1536"
-              height="1024"
+              width="1600"
+              height="1102"
               fetchpriority="high"
-              data-image-slot="home-hero"
-              alt="女性医師が美容医療機器で施術するイメージ"
+              alt="明るい美容クリニックの施術室"
             />
           </figure>
           <form action="/cases" method="get" class="home-search" aria-labelledby="home-search-heading">
@@ -149,8 +149,16 @@ const promises = [
         <h2 class="cm-heading text-xl md:text-2xl font-semibold text-plum mb-8">問い合わせから購入まで</h2>
         <ol class="home-flow">
           {
-            flowSteps.map(({ num, title, desc }) => (
+            flowSteps.map(({ num, image, title, desc }) => (
               <li>
+                <img
+                  src={`/images/trust/${image}-800.webp`}
+                  width="800"
+                  height="533"
+                  loading="lazy"
+                  alt=""
+                  class="home-flow-image"
+                />
                 <p class="home-step">{num}</p>
                 <h3 class="mt-2 font-heading text-lg font-semibold text-plum">{title}</h3>
                 <p class="mt-2 text-sm text-plum-soft leading-relaxed">{desc}</p>
@@ -422,6 +430,13 @@ const promises = [
   .home-step {
     font-size: 14px;
     color: var(--plum-soft);
+  }
+  .home-flow-image {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: 12px;
+    margin-bottom: 16px;
   }
   .home-promises {
     display: grid;
