@@ -70,6 +70,27 @@ const metadata = { title: '会員登録', showConsultBlock: false, robots: { ind
             </div>
           )
         }
+        {
+          !resuming && (
+            <div>
+              <label class="cm-label" for="password-confirm">
+                パスワード（確認のためもう一度）
+              </label>
+              <input
+                id="password-confirm"
+                name="password_confirm"
+                type="password"
+                required
+                minlength="8"
+                maxlength="64"
+                autocomplete="new-password"
+                class="cm-input"
+                aria-describedby="password-confirm-note"
+              />
+              <p id="password-confirm-note" class="mt-2 text-xs text-plum-soft" aria-live="polite"></p>
+            </div>
+          )
+        }
         <h2 class="customer-form-heading">事業者情報</h2>
         <fieldset>
           <legend class="cm-label">登録区分 <span class="text-rose-deep">（必須）</span></legend>
@@ -201,6 +222,21 @@ const metadata = { title: '会員登録', showConsultBlock: false, robots: { ind
       status.classList.remove('text-plum-soft');
     }
 
+    // 確認欄：入力中に一致・不一致を知らせる
+    const passwordInput = document.getElementById('password') as HTMLInputElement | null;
+    const confirmInput = document.getElementById('password-confirm') as HTMLInputElement | null;
+    const confirmNote = document.getElementById('password-confirm-note');
+    function checkConfirm() {
+      if (!passwordInput || !confirmInput || !confirmNote) return;
+      const mismatch = confirmInput.value !== '' && confirmInput.value !== passwordInput.value;
+      confirmInput.setCustomValidity(mismatch ? 'パスワードが一致しません' : '');
+      confirmNote.textContent = confirmInput.value === '' ? '' : mismatch ? 'パスワードが一致しません' : '一致しています';
+      confirmNote.classList.toggle('text-danger', mismatch);
+      confirmNote.classList.toggle('text-plum-soft', !mismatch);
+    }
+    passwordInput?.addEventListener('input', checkConfirm);
+    confirmInput?.addEventListener('input', checkConfirm);
+
     let submitting = false;
     form?.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -230,6 +266,11 @@ const metadata = { title: '会員登録', showConsultBlock: false, robots: { ind
         showError('パスワードは8文字以上64文字以内で、英大文字・英小文字・数字をそれぞれ1文字以上含めてください');
         return;
       }
+      if (form.dataset.resuming !== 'true' && password !== String(raw.get('password_confirm') ?? '')) {
+        showError('パスワードが一致しません。確認欄にも同じパスワードを入力してください');
+        (document.getElementById('password-confirm') as HTMLInputElement | null)?.focus();
+        return;
+      }
       const identityError = validateMemberIdentity(Object.fromEntries(raw));
       if (identityError) {
         showError(identityError);
@@ -253,6 +294,7 @@ const metadata = { title: '会員登録', showConsultBlock: false, robots: { ind
       status.classList.add('text-plum-soft');
 
       const payload = Object.fromEntries(raw);
+      delete payload.password_confirm;
       if (accountType === 'corporate') payload.corporate_number = corporateNumber;
       else payload.invoice_registration_number = invoiceNumber;
       submitting = true;
