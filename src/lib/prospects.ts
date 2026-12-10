@@ -73,12 +73,23 @@ export type ProspectRow = {
   phone: string | null;
   website_url: string | null;
   public_email: string | null;
+  /** migration 0025 で追加。未適用のDBでは undefined */
+  contact_form_url?: string | null;
   refuses_sales: boolean;
   status: string;
   org_id: string | null;
 };
-export const PROSPECT_COLUMNS =
-  'id, name, corp_name, postal_code, prefecture, city, address, phone, website_url, public_email, refuses_sales, status, org_id';
+// contact_form_url（0025）が未適用でも読めるように全列を取る
+export const PROSPECT_COLUMNS = '*';
+
+/** 案内に使える連絡手段。郵送は住所があれば */
+export function contactMeans(p: {
+  address?: string | null;
+  public_email?: string | null;
+  contact_form_url?: string | null;
+}) {
+  return { post: Boolean(p.address), email: Boolean(p.public_email), form: Boolean(p.contact_form_url) };
+}
 
 export type Candidate = {
   prospect: ProspectRow;

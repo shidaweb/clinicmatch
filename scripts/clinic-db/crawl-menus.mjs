@@ -6,22 +6,23 @@
 //
 // 守ること:
 // - robots.txt で禁止されているページは読まない（User-agent: * と ClinicMatchBot を見る）
-// - 1院あたりトップと、メニュー・料金らしいページを最大4ページ。同じサイトへは3秒以上あけて取得
+// - 1院あたりトップ、問い合わせページ1つ、メニュー・料金らしいページを最大4ページ。同じサイトへは3秒以上あけて取得
 // - 読むのは名簿にある公式サイトだけ。ポータルサイトは読まない
-// - 院長名などの個人名は保存しない。メールはクリニックが自分で公開しているものだけ
+// - 院長名などの個人名は保存しない。メールはクリニックが自分で公開しているもの（院のドメインかフリーメール）だけ
+// - 問い合わせフォームはURLを保存するだけ。送信はしない（予約・採用のフォームは保存しない）
 // 必要な環境変数（.env）: PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ANTHROPIC_API_KEY（または ant auth login）
 // モデルは既定で claude-haiku-5-5（CLAUDE_MODEL で変更可）
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod/v4';
-import { loadEnv, supabase, args, resolveDevice, sleep } from './lib.mjs';
+import { loadEnv, supabase, args, resolveDevice } from './lib.mjs';
+import { getPage, htmlToText, findContacts, emailsIn, clinicEmails } from './web.mjs';
 
 loadEnv();
 const opt = args();
 const LIMIT = Number(opt.limit ?? 100);
 const RECRAWL_DAYS = Number(opt['recrawl-days'] ?? 30);
 const MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-5-5';
-const UA = 'Mozilla/5.0 (compatible; ClinicMatchBot/1.0; +https://clinicmatch.org/about)';
 const CONCURRENCY = 4;
 const PORTALS =
   /hotpepper|tribeau|epark|byoinnavi|caloo|qlife|doctorsfile|medicalnote|beauty\.hotpepper|instagram\.com|facebook\.com|x\.com|twitter\.com|ameblo\.jp|line\.me/i;
@@ -107,6 +108,10 @@ if (aliasError)
   throw new Error(`equipment_aliases を読めません（migration 0023 は適用済みですか）: ${aliasError.message}`);
 const aliases = new Map(aliasRows.map((a) => [a.alias, a]));
 const VALID_CATS = new Set(Object.keys(CATEGORIES));
+// 問い合わせフォームの列（migration 0025）。まだなければフォームは保存しない
+const HAS_FORM_COLUMN = !(await db.from('prospects').select('contact_form_url').limit(1)).error;
+if (!HAS_FORM_COLUMN)
+  console.log('contact_form_url 列がないので、問い合わせフォームは保存しません（migration 0025 を適用してください）');
 
 // 対象の院
 let query = db
@@ -131,107 +136,7 @@ const { data: targets, error: targetError } = await query;
 if (targetError) throw targetError;
 console.log(`読み取り対象: ${targets.length}院（モデル ${MODEL}）`);
 
-// --- 取得まわり ---
-const robotsCache = new Map();
-const lastHit = new Map();
-
-async function politeFetch(url) {
-  const host = new URL(url).host;
-  const wait = (lastHit.get(host) ?? 0) + 3000 - Date.now();
-  if (wait > 0) await sleep(wait);
-  lastHit.set(host, Date.now());
-  const res = await fetch(url, {
-    headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'ja' },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(15000),
-  });
-  return res;
-}
-
-async function robotsAllows(url) {
-  const u = new URL(url);
-  if (!robotsCache.has(u.origin)) {
-    let rules = [];
-    try {
-      const res = await politeFetch(`${u.origin}/robots.txt`);
-      if (res.ok) rules = parseRobots(await res.text());
-    } catch {
-      /* robots.txt が取れないときは制限なしとして扱う */
-    }
-    robotsCache.set(u.origin, rules);
-  }
-  const rules = robotsCache.get(u.origin);
-  const path = u.pathname + u.search;
-  let verdict = { allow: true, len: -1 };
-  for (const r of rules) {
-    if (r.path && path.startsWith(r.path) && r.path.length > verdict.len)
-      verdict = { allow: r.allow, len: r.path.length };
-  }
-  return verdict.allow;
-}
-
-function parseRobots(text) {
-  const groups = [];
-  let current = null;
-  let lastWasAgent = false;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.replace(/#.*/, '').trim();
-    const m = line.match(/^([a-z-]+)\s*:\s*(.*)$/i);
-    if (!m) continue;
-    const key = m[1].toLowerCase();
-    const value = m[2].trim();
-    if (key === 'user-agent') {
-      if (!lastWasAgent) groups.push((current = { agents: [], rules: [] }));
-      current.agents.push(value.toLowerCase());
-      lastWasAgent = true;
-    } else {
-      lastWasAgent = false;
-      if (!current) continue;
-      if (key === 'disallow') current.rules.push({ allow: false, path: value });
-      if (key === 'allow') current.rules.push({ allow: true, path: value });
-    }
-  }
-  const mine = groups.find((g) => g.agents.some((a) => a.includes('clinicmatchbot')));
-  const star = groups.find((g) => g.agents.includes('*'));
-  return (mine ?? star)?.rules.filter((r) => r.path !== '' || r.allow) ?? [];
-}
-
-async function getPage(url) {
-  if (!(await robotsAllows(url))) return { blocked: true };
-  const res = await politeFetch(url);
-  if (!res.ok) return { error: `HTTP ${res.status}` };
-  const type = res.headers.get('content-type') ?? '';
-  if (!/html/i.test(type)) return { error: `not html (${type})` };
-  const buf = new Uint8Array(await res.arrayBuffer()).slice(0, 2_000_000);
-  let charset = type.match(/charset=([\w-]+)/i)?.[1];
-  if (!charset) {
-    const head = new TextDecoder('latin1').decode(buf.slice(0, 4096));
-    charset = head.match(/<meta[^>]+charset=["']?([\w-]+)/i)?.[1] ?? 'utf-8';
-  }
-  let html;
-  try {
-    html = new TextDecoder(charset.toLowerCase().replace('x-sjis', 'shift_jis')).decode(buf);
-  } catch {
-    html = new TextDecoder('utf-8').decode(buf);
-  }
-  return { html, finalUrl: res.url };
-}
-
-function htmlToText(html) {
-  return html
-    .replace(/<(script|style|noscript|svg|iframe)[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d|dt|dd|section|article)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/[ \t\u3000]+/g, ' ')
-    .replace(/\n\s*\n+/g, '\n')
-    .trim();
-}
-
+// --- 取得まわり（robots.txt・3秒間隔・文字コードは web.mjs） ---
 const MENU_LINK =
   /menu|price|fee|ryokin|treatment|machine|device|beauty|biyou|skin|料金|メニュー|施術|治療|診療内容|価格|美容|機器|脱毛|しみ|シミ|たるみ/i;
 function menuLinks(html, base) {
@@ -258,8 +163,6 @@ function menuLinks(html, base) {
   }
   return [...out.entries()].sort((a, b) => b[1] - a[1]).map(([u]) => u);
 }
-
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 // --- 1院の処理 ---
 async function crawlOne(p) {
@@ -289,20 +192,22 @@ async function crawlOne(p) {
     return 'failed';
   }
   const pages = [{ url: top.finalUrl ?? p.website_url, text: htmlToText(top.html) }];
-  const emails = new Set([...top.html.matchAll(/mailto:([^"'?]+)/gi)].map((m) => m[1]));
+  const topUrl = top.finalUrl ?? p.website_url;
+  // 公開メールと問い合わせフォーム（問い合わせページを最大1ページ読む）
+  const contacts = await findContacts(top.html, topUrl).catch(() => ({ emails: [], formUrl: null }));
+  const found = new Set(contacts.emails);
   for (const link of menuLinks(top.html, top.finalUrl ?? p.website_url).slice(0, 4)) {
     try {
       const page = await getPage(link);
       if (page.html) {
         pages.push({ url: page.finalUrl ?? link, text: htmlToText(page.html) });
-        for (const m of page.html.matchAll(/mailto:([^"'?]+)/gi)) emails.add(m[1]);
+        for (const e of clinicEmails(emailsIn(page.html), topUrl)) found.add(e);
       }
     } catch {
       /* 1ページ失敗しても続ける */
     }
   }
-  for (const pg of pages)
-    for (const e of pg.text.match(EMAIL) ?? []) if (!/\.(png|jpe?g|gif|webp)$/i.test(e)) emails.add(e);
+  const emails = new Set([...found].slice(0, 10));
 
   const body = pages
     .map((pg) => `### ${pg.url}\n${pg.text.slice(0, 15000)}`)
@@ -330,7 +235,7 @@ async function crawlOne(p) {
   usage.output += response.usage.output_tokens;
 
   if (opt['dry-run']) {
-    console.log(JSON.stringify({ name: p.name, ...out }, null, 2));
+    console.log(JSON.stringify({ name: p.name, contact_form_url: contacts.formUrl, ...out }, null, 2));
     return 'done';
   }
 
@@ -424,14 +329,16 @@ async function crawlOne(p) {
     });
   if (signals.length) await db.from('prospect_signals').insert(signals);
 
-  const email = out.public_email && emails.has(out.public_email) ? out.public_email : null;
+  const picked = out.public_email?.trim().toLowerCase();
+  const email = picked && emails.has(picked) ? picked : null;
   await update({
     crawl_status: 'done',
     crawl_error: null,
     ...(out.is_beauty_clinic || out.menus.some((m) => VALID_CATS.has(m.category_slug)) ? { is_beauty: true } : {}),
     public_email: email,
-    public_email_source_url: email ? pages[0].url : null,
+    public_email_source_url: email ? (contacts.contactPageUrl ?? topUrl) : null,
     refuses_sales: out.refuses_sales,
+    ...(HAS_FORM_COLUMN ? { contact_form_url: contacts.formUrl } : {}),
   });
   return 'done';
 }

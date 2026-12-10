@@ -87,7 +87,30 @@ const SIGNAL_LABELS: Record<string, string> = {
           }
         </dd>
         <dt>公開メール</dt>
-        <dd>{clinic.public_email ?? 'なし'}{clinic.refuses_sales && '（サイトに営業お断りの表記あり）'}</dd>
+        <dd>
+          {
+            clinic.public_email ? (
+              <a class="cm-link" href={`mailto:${clinic.public_email}`}>
+                {clinic.public_email}
+              </a>
+            ) : (
+              'なし'
+            )
+          }
+          {clinic.refuses_sales && '（サイトに営業お断りの表記あり）'}
+        </dd>
+        <dt>問い合わせフォーム</dt>
+        <dd>
+          {
+            clinic.contact_form_url ? (
+              <a class="cm-link" href={clinic.contact_form_url} target="_blank" rel="noopener noreferrer">
+                {clinic.contact_form_url} ↗
+              </a>
+            ) : (
+              'なし'
+            )
+          }
+        </dd>
         <dt>診療科目</dt><dd>{(clinic.specialties ?? []).join('、') || '—'}</dd>
         <dt>読み取り</dt><dd>
           {CRAWL_STATUS[clinic.crawl_status] ?? clinic.crawl_status}（{day(clinic.last_crawled_at)}）{

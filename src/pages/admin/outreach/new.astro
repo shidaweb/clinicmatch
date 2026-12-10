@@ -13,6 +13,7 @@ import {
   isOutreachKind,
   loadDraftSource,
   postalLabel,
+  contactMeans,
 } from '~/lib/prospects';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
@@ -98,6 +99,9 @@ const backHref = src.listing ? `/admin/equipment/${src.listing.id}` : `/admin/in
         <div class="on-bar">
           <span>
             候補 {candidates.length}院（案内できる院 {open.length}）
+            <small class="on-means-note">
+              送付は今は郵送だけです。「メール可」「フォーム可」は連絡先が分かっている院の目印です。
+            </small>
           </span>
           <button type="submit" class="cm-btn-primary text-sm">
             選んだ院の下書きを作る
@@ -119,6 +123,10 @@ const backHref = src.listing ? `/admin/equipment/${src.listing.id}` : `/admin/in
                     {c.prospect.name}
                   </a>
                   <small>{postalLabel(c.prospect)}</small>
+                  <small class="on-means">
+                    {contactMeans(c.prospect).email && <em>メール可</em>}
+                    {contactMeans(c.prospect).form && <em>フォーム可</em>}
+                  </small>
                 </span>
                 <span class:list={['on-reason', { same: c.sameModel }]}>{c.reason}</span>
                 <span class="on-block">{c.blocked ?? ''}</span>
@@ -176,6 +184,20 @@ const backHref = src.listing ? `/admin/equipment/${src.listing.id}` : `/admin/in
 </script>
 
 <style>
+  .on-means-note {
+    display: block;
+    font-size: 12px;
+    color: var(--plum-soft);
+  }
+  .on-means em {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 11px;
+    font-style: normal;
+  }
   .on-kinds {
     display: flex;
     gap: 8px;

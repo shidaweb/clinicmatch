@@ -4,7 +4,7 @@ import AdminLayout from '~/layouts/AdminLayout.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
 import { MARKET_CATEGORIES, categoryName } from '~/lib/categories';
-import { PROSPECT_STATUS, CRAWL_STATUS } from '~/lib/prospects';
+import { PROSPECT_STATUS, CRAWL_STATUS, contactMeans } from '~/lib/prospects';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
@@ -16,6 +16,8 @@ const pref = (params.get('pref') ?? '').trim();
 const category = (params.get('category') ?? '').trim();
 const model = (params.get('model') ?? '').trim().slice(0, 60);
 const all = params.get('all') === '1';
+const CONTACTS: Record<string, string> = { post: '郵送', email: 'メール', form: 'フォーム' };
+const contact = (params.get('contact') ?? '').trim();
 const page = Math.max(1, Number(params.get('page') ?? '1') || 1);
 const PER_PAGE = 50;
 
@@ -35,13 +37,17 @@ type Row = {
   status: string;
   crawl_status: string;
   website_url: string | null;
+  address: string | null;
+  public_email: string | null;
+  contact_form_url?: string | null;
 };
 let rows: Row[] = [];
 let total = 0;
 {
   // メニューのカテゴリや機種で絞るときは、子テーブルを inner join して院を絞る
   const columns = [
-    'id, name, prefecture, city, status, crawl_status, website_url',
+    // contact_form_url（migration 0025）が未適用でも読めるように全列を取る
+    '*',
     category ? 'prospect_menus!inner(category_slug)' : '',
     model ? 'prospect_devices!inner(model)' : '',
   ]
@@ -60,8 +66,15 @@ let total = 0;
   if (q) query = query.or(`name.ilike.%${safe(q)}%,corp_name.ilike.%${safe(q)}%`);
   if (category) query = query.eq('prospect_menus.category_slug', category).is('prospect_menus.removed_at', null);
   if (model) query = query.ilike('prospect_devices.model', `%${safe(model)}%`);
+  if (contact === 'post') query = query.not('address', 'is', null);
+  if (contact === 'email') query = query.not('public_email', 'is', null);
+  if (contact === 'form') query = query.not('contact_form_url', 'is', null);
   const { data, error, count } = await query;
-  if (error) loadError = LOAD_ERROR;
+  if (error)
+    loadError =
+      contact === 'form'
+        ? 'フォームで絞り込めませんでした。migration 0025（問い合わせフォームの列）が適用されているか確認してください。'
+        : LOAD_ERROR;
   rows = (data ?? []) as unknown as Row[];
   total = count ?? 0;
 }
@@ -126,6 +139,16 @@ const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
       }
     </select>
     <input type="search" name="model" value={model} placeholder="機種名（例: ウルセラ）" aria-label="機種名" />
+    <select name="contact" aria-label="連絡手段">
+      <option value="">連絡手段すべて</option>
+      {
+        Object.entries(CONTACTS).map(([k, v]) => (
+          <option value={k} selected={k === contact}>
+            {v}で連絡できる
+          </option>
+        ))
+      }
+    </select>
     <label class="cl-all"><input type="checkbox" name="all" value="1" checked={all} /> 美容以外も表示</label>
     <button type="submit" class="cm-btn-secondary text-sm">絞り込む</button>
   </form>
@@ -145,7 +168,11 @@ const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
         {rows.map((r) => (
           <li>
             <a href={`/admin/clinics/${r.id}`}>
-              <strong>{r.name}</strong>
+              <strong>
+                {r.name}
+                {contactMeans(r).email && <em class="cl-badge">メール</em>}
+                {contactMeans(r).form && <em class="cl-badge">フォーム</em>}
+              </strong>
               <span>
                 {r.prefecture}
                 {r.city}
@@ -250,6 +277,18 @@ const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
   }
   .cl-status {
     justify-self: end;
+  }
+  .cl-badge {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: normal;
+    color: var(--plum-soft);
+    vertical-align: 1px;
   }
   .cl-empty {
     padding: 32px 0;
