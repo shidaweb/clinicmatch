@@ -26,7 +26,10 @@ const [listingsRes, approachesRes, threadsRes, consultRes, wantedRes, orgsRes, i
     .select('id, name, created_at')
     .is('verified_at', null)
     .gte('created_at', new Date(Date.now() - 60 * 86_400_000).toISOString()),
-  admin.from('commission_invoices').select('id, amount, issued_at').eq('status', 'issued'),
+  admin
+    .from('commission_invoices')
+    .select('id, amount, issued_at, deal:deals(agreement:mediation_agreements(listing_id))')
+    .eq('status', 'issued'),
 ]);
 
 const issues = [listingsRes, approachesRes, threadsRes, consultRes, wantedRes, orgsRes, invoicesRes].filter((r) => r.error);
@@ -47,7 +50,7 @@ for (const a of approachesRes.data ?? []) {
     title: machineName(a.listing as unknown as Embedded),
     detail: excerpt(a.message) || '買い手から問い合わせ',
     since: a.created_at,
-    href: a.listing_id ? `/admin/equipment/${a.listing_id}` : '/admin/approaches',
+    href: a.listing_id ? `/admin/equipment/${a.listing_id}` : '/admin/equipment',
   });
 }
 const threads = threadsRes.data ?? [];
@@ -77,45 +80,49 @@ if (threads.length) {
 }
 const TOPIC: Record<string, string> = { sell: '売りたい', buy: '買いたい', other: 'その他' };
 for (const c of consultRes.data ?? []) {
-  todos.push({ kind: 'reply', label: '相談フォーム', title: `${TOPIC[c.topic] ?? ''}の相談`, detail: c.contact_name ?? '', since: c.created_at, href: `/admin/crm/consultations/${c.id}` });
+  todos.push({ kind: 'reply', label: '相談フォーム', title: `${TOPIC[c.topic] ?? ''}の相談`, detail: c.contact_name ?? '', since: c.created_at, href: `/admin/inbox/consultation/${c.id}` });
 }
 for (const w of wantedRes.data ?? []) {
-  todos.push({ kind: 'check', label: '探している機器', title: machineName(w) === '機器名未入力' ? w.category_slug : machineName(w), detail: '内容を確認', since: w.created_at, href: `/admin/crm/wanted_requests/${w.id}` });
+  todos.push({ kind: 'check', label: '探している機器', title: machineName(w) === '機器名未入力' ? w.category_slug : machineName(w), detail: '内容を確認', since: w.created_at, href: `/admin/inbox/wanted/${w.id}` });
 }
 for (const o of orgsRes.data ?? []) {
   todos.push({ kind: 'check', label: '会員の確認', title: o.name, detail: '法人番号・インボイス登録番号を確認', since: o.created_at, href: '/admin/members' });
 }
+const invoiceHref = (i: { deal?: unknown }) => {
+  const deal = (Array.isArray(i.deal) ? i.deal[0] : i.deal) as { agreement?: unknown } | null | undefined;
+  const agreement = (Array.isArray(deal?.agreement) ? deal?.agreement[0] : deal?.agreement) as { listing_id?: string | null } | null | undefined;
+  return agreement?.listing_id ? `/admin/equipment/${agreement.listing_id}` : '/admin/equipment';
+};
 for (const i of invoicesRes.data ?? []) {
-  todos.push({ kind: 'contract', label: '入金の確認', title: `請求額 ${i.amount.toLocaleString('ja-JP')}円`, detail: '仲介手数料の請求書を送付済み', since: i.issued_at, href: '/admin/deals' });
+  todos.push({ kind: 'contract', label: '入金の確認', title: `請求額 ${i.amount.toLocaleString('ja-JP')}円`, detail: '仲介手数料の請求書を送付済み', since: i.issued_at, href: invoiceHref(i) });
+}
+// 出品者の仲介契約の合意が3日以上止まっているもの
+const { data: staleAgreements } = await admin
+  .from('mediation_agreements')
+  .select('id, listing_id, created_at, listing:listings(maker, model)')
+  .eq('status', 'sent')
+  .lt('created_at', new Date(Date.now() - 3 * 86_400_000).toISOString());
+for (const g of staleAgreements ?? []) {
+  todos.push({
+    kind: 'contract',
+    label: '契約の合意待ち',
+    title: machineName(g.listing as unknown as Embedded),
+    detail: '仲介契約を送って3日以上。出品者に確認',
+    since: g.created_at,
+    href: g.listing_id ? `/admin/equipment/${g.listing_id}` : '/admin/equipment',
+  });
 }
 todos.sort((a, b) => new Date(b.since).getTime() - new Date(a.since).getTime());
 
-const FILTERS = [
-  { key: '', label: 'すべて' },
-  { key: 'reply', label: '返信' },
-  { key: 'check', label: '確認' },
-  { key: 'contract', label: '契約・精算' },
-] as const;
-const filter = Astro.url.searchParams.get('type') ?? '';
-const shown = filter ? todos.filter((t) => t.kind === filter) : todos;
-const count = (key: string) => (key ? todos.filter((t) => t.kind === key).length : todos.length);
+const shown = todos;
 ---
 
-<AdminLayout title="やること" subtitle="運営が返事・確認をすべきものだけを、新しい順に並べています。" metadata={{ title: '運営管理' }} maxWidth="5xl">
+<AdminLayout title="受信箱" subtitle="返事・確認が必要なものだけを新しい順に並べています。済んだものは自動で消えます。" metadata={{ title: '受信箱｜運営管理' }} maxWidth="5xl">
   {
     issues.length > 0 && (
       <p role="alert" class="crm-warning mb-4">一部の情報を取得できませんでした。件数が足りない可能性があります。</p>
     )
   }
-  <nav class="todo-filters" aria-label="種類で絞り込む">
-    {
-      FILTERS.map((f) => (
-        <a href={f.key ? `/admin?type=${f.key}` : '/admin'} aria-current={filter === f.key ? 'page' : undefined}>
-          {f.label} {count(f.key)}
-        </a>
-      ))
-    }
-  </nav>
   {
     shown.length ? (
       <ul class="todo-list">
@@ -137,9 +144,6 @@ const count = (key: string) => (key ? todos.filter((t) => t.kind === key).length
       <p class="todo-empty">いま運営がやることはありません。</p>
     )
   }
-  <p class="todo-note">
-    返事や確認をすると一覧から消えます。相手の返事待ちのものは出ません。以前の一覧は <a href="/admin/crm">全案件</a> から見られます。
-  </p>
 </AdminLayout>
 
 <style>

@@ -12,11 +12,11 @@ const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile || profile.role !== 'admin') return Astro.redirect('/account');
 
 const { id } = Astro.params;
-if (!id) return Astro.redirect('/admin/threads');
+if (!id) return Astro.redirect('/admin');
 
 const admin = createSupabaseAdminClient(Astro.locals as never);
 const { data: thread } = await admin.from('threads').select('*').eq('id', id).single();
-if (!thread) return Astro.redirect('/admin/threads');
+if (!thread) return Astro.redirect('/admin');
 
 const { data: messages } = await admin
   .from('messages')
@@ -37,12 +37,8 @@ const metadata = { title: '仲介スレッド' };
   metadata={metadata}
   title={threadTitle}
   maxWidth="3xl"
-  back={{ href: '/admin/threads', label: 'スレッド一覧' }}
+  back={{ href: '/admin', label: '受信箱' }}
 >
-  <a slot="actions" class="cm-btn-secondary cm-btn-sm" href={`/admin/crm/threads/${id}`}>
-    相手・対応履歴・次回予定をCRMで確認
-    <Icon name="tabler:chevron-right" aria-hidden="true" />
-  </a>
   <div class="thread-facts">
     <dl class="thread-facts-list">
       <div>

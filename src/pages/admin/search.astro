@@ -1,0 +1,105 @@
+---
+/** 運営の検索：機器名（メーカー・型番）とクリニック名。 */
+export const prerender = false;
+import AdminLayout from '~/layouts/AdminLayout.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { machineName } from '~/lib/admin-equipment';
+import { POST_STATUS_LABELS } from '~/lib/marketplace';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 60);
+const admin = createSupabaseAdminClient(Astro.locals as never);
+const like = `%${q.replace(/[%_,()]/g, ' ')}%`;
+const [listingsRes, orgsRes] = q
+  ? await Promise.all([
+      admin.from('listings').select('id, maker, model, status, asking_price').or(`maker.ilike.${like},model.ilike.${like}`).neq('status', 'draft').limit(50),
+      admin.from('organizations').select('id, name, prefecture, city, verified_at').or(`name.ilike.${like},contact_email.ilike.${like}`).limit(50),
+    ])
+  : [{ data: [] }, { data: [] }];
+const listings = (listingsRes.data ?? []) as { id: string; maker: string | null; model: string | null; status: string; asking_price: number | null }[];
+const orgs = (orgsRes.data ?? []) as { id: string; name: string; prefecture: string; city: string; verified_at: string | null }[];
+---
+
+<AdminLayout title={q ? `「${q}」の検索結果` : '検索'} metadata={{ title: '検索｜運営管理' }} maxWidth="4xl">
+  {!q && <p class="sr-empty">上の検索欄に、機器名・クリニック名・メールアドレスを入れてください。</p>}
+  {
+    q && (
+      <div class="sr-grid">
+        <section>
+          <h2>機器 {listings.length}</h2>
+          <ul>
+            {listings.map((l) => (
+              <li>
+                <a href={`/admin/equipment/${l.id}`}>
+                  <strong>{machineName(l)}</strong>
+                  <span>
+                    {POST_STATUS_LABELS[l.status] ?? l.status}
+                    {l.asking_price ? ` ・ ${l.asking_price.toLocaleString('ja-JP')}円` : ''}
+                  </span>
+                </a>
+              </li>
+            ))}
+            {!listings.length && <li class="sr-none">見つかりませんでした</li>}
+          </ul>
+        </section>
+        <section>
+          <h2>会員 {orgs.length}</h2>
+          <ul>
+            {orgs.map((o) => (
+              <li>
+                <a href="/admin/members?view=all">
+                  <strong>{o.name}</strong>
+                  <span>
+                    {o.prefecture}
+                    {o.city} ・ {o.verified_at ? '承認済み' : '確認待ち'}
+                  </span>
+                </a>
+              </li>
+            ))}
+            {!orgs.length && <li class="sr-none">見つかりませんでした</li>}
+          </ul>
+        </section>
+      </div>
+    )
+  }
+</AdminLayout>
+
+<style>
+  .sr-grid {
+    display: grid;
+    gap: 24px;
+  }
+  .sr-grid h2 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .sr-grid ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .sr-grid li + li {
+    border-top: 1px solid var(--line);
+  }
+  .sr-grid a {
+    display: grid;
+    gap: 2px;
+    padding: 14px 18px;
+  }
+  .sr-grid a span {
+    font-size: 12px;
+    color: var(--plum-soft);
+  }
+  .sr-none,
+  .sr-empty {
+    padding: 14px 18px;
+    color: var(--plum-soft);
+  }
+</style>

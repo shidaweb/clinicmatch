@@ -1,95 +1,197 @@
 ---
+/** 会員：確認待ちを上に。法人番号・インボイス登録番号を国税庁のサイトで確かめて「承認」を押すだけ。 */
 export const prerender = false;
-
 import AdminLayout from '~/layouts/AdminLayout.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
-if (!profile || profile.role !== 'admin') return Astro.redirect('/account');
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
 
 const admin = createSupabaseAdminClient(Astro.locals as never);
-const { data: orgs } = await admin
-  .from('organizations')
-  .select('id, account_type, corporate_number, invoice_registration_number, name, prefecture, city, verified_at, created_at')
-  .order('created_at', { ascending: false });
-
-const metadata = { title: '会員管理' };
+const [orgsRes, listingsRes, approachesRes] = await Promise.all([
+  admin
+    .from('organizations')
+    .select('id, account_type, corporate_number, invoice_registration_number, name, prefecture, city, contact_email, verified_at, created_at')
+    .order('created_at', { ascending: false })
+    .limit(500),
+  admin.from('listings').select('id, seller_org_id, maker, model, status').neq('status', 'draft'),
+  admin.from('approaches').select('from_org_id'),
+]);
+const orgs = orgsRes.data ?? [];
+const view = Astro.url.searchParams.get('view') === 'all' ? 'all' : 'pending';
+const pending = orgs.filter((o) => !o.verified_at);
+const shown = view === 'all' ? orgs : pending;
+const listingsOf = (orgId: string) => (listingsRes.data ?? []).filter((l) => l.seller_org_id === orgId);
+const inquiriesOf = (orgId: string) => (approachesRes.data ?? []).filter((a) => a.from_org_id === orgId).length;
+const day = (iso: string | null | undefined) => {
+  const d = iso ? new Date(iso) : null;
+  return d && !Number.isNaN(d.getTime()) ? new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' }).format(d) : '—';
+};
+const idCheck = (o: (typeof orgs)[number]) => {
+  const corp = (o.corporate_number ?? '').replace(/\D/g, '');
+  const inv = (o.invoice_registration_number ?? '').replace(/[^\dT]/gi, '');
+  if (corp.length === 13)
+    return { label: `法人番号 ${corp}`, href: `https://www.houjin-bangou.nta.go.jp/henkorireki-johoto.html?selHouzinNo=${corp}` };
+  if (inv) return { label: `インボイス ${inv.startsWith('T') ? inv : `T${inv}`}`, href: `https://www.invoice-kohyo.nta.go.jp/regno-search/detail?selRegNo=${inv.replace(/^T/i, '')}` };
+  return { label: '番号なし', href: null };
+};
 ---
 
-<AdminLayout
-  metadata={metadata}
-  title="会員・組織管理"
-  subtitle="※ この画面は運営のみ。公開ページには組織名・連絡先は表示されません。"
-  maxWidth="5xl"
->
-  <section class="adm-section" aria-labelledby="members-heading">
-    <div class="adm-section-head">
-      <h2 id="members-heading" class="adm-h2">
-        登録組織 <span class="adm-count">{(orgs ?? []).length}</span>
-      </h2>
-    </div>
-    {
-      !(orgs ?? []).length ? (
-        <div class="adm-empty">
-          <p class="adm-empty-title">登録された組織はまだありません</p>
-        </div>
-      ) : (
-        <div class="adm-table-wrap">
-          <table class="adm-table members-table">
-            <caption class="sr-only">登録組織の一覧</caption>
-            <thead>
-              <tr>
-                <th scope="col">登録名</th>
-                <th scope="col">登録区分</th>
-                <th scope="col">法人番号／インボイス登録番号</th>
-                <th scope="col">所在地</th>
-                <th scope="col" class="is-num">
-                  登録日
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {(orgs ?? []).map((o) => (
-                <tr>
-                  <td class="is-main members-name">{o.name}</td>
-                  <td data-label="登録区分">
-                    <span class="cm-tag-neutral">{o.account_type === 'individual' ? '個人' : '法人'}</span>
-                  </td>
-                  <td data-label="法人番号／インボイス登録番号" class="is-main members-number num">
-                    {(o.account_type === 'individual' ? o.invoice_registration_number : o.corporate_number) || '—'}
-                  </td>
-                  <td data-label="所在地">
-                    {`${o.prefecture ?? ''}${o.city ?? ''}`}
-                  </td>
-                  <td data-label="登録日" class="is-num">
-                    {new Date(o.created_at).toLocaleDateString('ja-JP')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )
-    }
-  </section>
+<AdminLayout title="会員" subtitle="番号を押すと国税庁のサイトで確認できます。名前と所在地が合っていれば「承認」を押します。" metadata={{ title: '会員｜運営管理' }} maxWidth="5xl">
+  <nav class="mb-tabs" aria-label="表示">
+    <a href="/admin/members" aria-current={view === 'pending' ? 'page' : undefined}>確認待ち {pending.length}</a>
+    <a href="/admin/members?view=all" aria-current={view === 'all' ? 'page' : undefined}>全員 {orgs.length}</a>
+  </nav>
+  {
+    shown.length ? (
+      <ul class="mb-list">
+        {shown.map((o) => {
+          const check = idCheck(o);
+          const ls = listingsOf(o.id);
+          return (
+            <li>
+              <div class="mb-main">
+                <strong>{o.name}</strong>
+                <span class="mb-sub">
+                  {o.account_type === 'individual' ? '個人' : '法人'} ・ {o.prefecture}
+                  {o.city} ・ 登録 {day(o.created_at)}
+                  {o.contact_email && (
+                    <>
+                      {' ・ '}
+                      <a href={`mailto:${o.contact_email}`} class="cm-link">
+                        {o.contact_email}
+                      </a>
+                    </>
+                  )}
+                </span>
+                {ls.length > 0 && (
+                  <span class="mb-sub">
+                    出品：
+                    {ls.map((l, i) => (
+                      <>
+                        {i > 0 && '、'}
+                        <a href={`/admin/equipment/${l.id}`} class="cm-link">
+                          {[l.maker, l.model].filter(Boolean).join(' ') || '機器'}
+                        </a>
+                      </>
+                    ))}
+                  </span>
+                )}
+                {inquiriesOf(o.id) > 0 && <span class="mb-sub">問い合わせ {inquiriesOf(o.id)}件</span>}
+              </div>
+              <div class="mb-check">
+                {check.href ? (
+                  <a href={check.href} target="_blank" rel="noopener" class="cm-link">
+                    {check.label}
+                  </a>
+                ) : (
+                  <span class="mb-warn">{check.label}</span>
+                )}
+              </div>
+              <div class="mb-action">
+                {o.verified_at ? (
+                  <span class="mb-ok">承認済み {day(o.verified_at)}</span>
+                ) : (
+                  <button type="button" class="cm-btn-dark" data-verify={o.id}>
+                    承認
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    ) : (
+      <p class="mb-empty">確認待ちの会員はいません。</p>
+    )
+  }
 </AdminLayout>
 
+<script is:inline>
+  document.querySelectorAll('[data-verify]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      b.disabled = true;
+      const res = await fetch(`/api/admin/members/${b.dataset.verify}/verify`, { method: 'POST' });
+      if (res.ok) window.location.reload();
+      else {
+        b.disabled = false;
+        alert('承認できませんでした');
+      }
+    })
+  );
+</script>
+
 <style>
-  .members-name {
-    font-weight: 700;
+  .mb-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
   }
-  .members-number {
+  .mb-tabs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: #fff;
     font-size: 13px;
-    color: var(--ink-soft);
   }
-  .members-table td.is-num {
+  .mb-tabs a[aria-current] {
+    background: var(--plum);
+    border-color: var(--plum);
+    color: #fff;
+  }
+  .mb-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .mb-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 20px;
+    align-items: center;
+    padding: 16px 20px;
+  }
+  .mb-list li + li {
+    border-top: 1px solid var(--line);
+  }
+  .mb-main {
+    flex: 999 1 320px;
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+  }
+  .mb-sub {
+    font-size: 12px;
+    color: var(--plum-soft);
+    overflow-wrap: anywhere;
+  }
+  .mb-check {
+    flex: 1 1 200px;
     font-size: 13px;
-    color: var(--ink-soft);
   }
-  @media (max-width: 767px) {
-    .members-number {
-      order: 9;
-    }
+  .mb-action {
+    flex: 0 0 auto;
+  }
+  .mb-warn {
+    color: var(--rose-deep);
+  }
+  .mb-ok {
+    font-size: 13px;
+    color: var(--plum-soft);
+  }
+  .mb-empty {
+    padding: 32px;
+    text-align: center;
+    color: var(--plum-soft);
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
   }
 </style>

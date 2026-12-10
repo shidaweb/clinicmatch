@@ -25,7 +25,7 @@ export async function notifyIntake(admin: Admin, id: string, locals: Locals) {
       renderEmail({
         heading: '新しい相談があります',
         paragraphs: ['連絡先と相談内容を運営CRMで確認してください。'],
-        button: { label: '案件を確認', url: `${getSiteUrl(locals)}/admin/crm/consultations/${id}` },
+        button: { label: '案件を確認', url: `${getSiteUrl(locals)}/admin/inbox/consultation/${id}` },
       }),
       locals
     );

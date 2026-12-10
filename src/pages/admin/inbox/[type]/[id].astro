@@ -1,0 +1,238 @@
+---
+/**
+ * 受信箱から開く「機器ではないもの」：相談フォームと探している機器。
+ * 内容を読んで、返事（メール）→「対応済みにする」／公開・差し戻しをこのページで済ませる。
+ */
+export const prerender = false;
+import AdminLayout from '~/layouts/AdminLayout.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { machineName } from '~/lib/admin-equipment';
+import { getOrgPrimaryEmail } from '~/lib/emails/recipients';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
+
+const { type, id } = Astro.params;
+if (!id || !['consultation', 'wanted'].includes(type ?? '')) return Astro.redirect('/admin');
+const admin = createSupabaseAdminClient(Astro.locals as never);
+
+const when = (iso: string | null | undefined) =>
+  iso ? new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso)) : '—';
+const TOPIC: Record<string, string> = { sell: '売りたい', buy: '買いたい', other: 'その他' };
+const STATUS: Record<string, string> = {
+  new: '未対応',
+  in_progress: '対応中',
+  closed: '対応済み',
+  pending_review: '確認待ち',
+  published: '公開中',
+  rejected: '差し戻し',
+  reserved: '商談中',
+  draft: '下書き',
+};
+
+let title = '';
+let rows: { label: string; value: string; href?: string }[] = [];
+let body = '';
+let status = '';
+let email: string | null = null;
+
+if (type === 'consultation') {
+  const { data: c } = await admin.from('consultations').select('*').eq('id', id).maybeSingle();
+  if (!c) return Astro.redirect('/admin');
+  title = `${TOPIC[c.topic] ?? ''}の相談`;
+  status = c.status;
+  body = c.body;
+  email = c.contact_email ?? (c.org_id ? await getOrgPrimaryEmail(admin, c.org_id) : null);
+  rows = [
+    { label: 'お名前', value: c.contact_name ?? '—' },
+    { label: 'メール', value: email ?? '—', href: email ? `mailto:${email}` : undefined },
+    { label: '電話', value: c.contact_phone ?? '—', href: c.contact_phone ? `tel:${c.contact_phone}` : undefined },
+    { label: '経路', value: c.channel === 'line' ? 'LINE' : 'フォーム' },
+    { label: '受付', value: when(c.created_at) },
+  ];
+  if (c.related_listing_id) rows.push({ label: '関係する機器', value: '機器ページを開く', href: `/admin/equipment/${c.related_listing_id}` });
+} else {
+  const { data: w } = await admin.from('wanted_requests').select('*').eq('id', id).maybeSingle();
+  if (!w) return Astro.redirect('/admin');
+  const { data: org } = await admin.from('organizations').select('name').eq('id', w.buyer_org_id).maybeSingle();
+  title = `探している機器：${machineName(w) === '機器名未入力' ? w.category_slug : machineName(w)}`;
+  status = w.status;
+  body = w.requirements ?? '';
+  email = await getOrgPrimaryEmail(admin, w.buyer_org_id);
+  rows = [
+    { label: 'クリニック', value: org?.name ?? '—' },
+    { label: 'メール', value: email ?? '—', href: email ? `mailto:${email}` : undefined },
+    { label: 'カテゴリ', value: w.category_slug },
+    { label: '予算', value: w.budget ? `${w.budget.toLocaleString('ja-JP')}円` : '—' },
+    { label: '時期', value: w.desired_timing ?? '—' },
+    { label: '地域', value: `${w.area_prefecture ?? ''}${w.area_city ?? ''}` || '—' },
+    { label: '受付', value: when(w.created_at) },
+  ];
+}
+const open = type === 'consultation' ? status !== 'closed' : status === 'pending_review';
+---
+
+<AdminLayout title={title} metadata={{ title: `${title}｜運営管理` }} maxWidth="4xl" back={{ href: '/admin', label: '受信箱' }}>
+  <div class="ib-grid">
+    <section class="ib-card">
+      <p class="ib-status">{STATUS[status] ?? status}</p>
+      <dl class="ib-rows">
+        {
+          rows.map((r) => (
+            <div>
+              <dt>{r.label}</dt>
+              <dd>{r.href ? <a href={r.href} class="cm-link">{r.value}</a> : r.value}</dd>
+            </div>
+          ))
+        }
+      </dl>
+      {body && <p class="ib-body">{body}</p>}
+    </section>
+
+    <section class="ib-card ib-next">
+      <span class="ib-next-label">次にやること</span>
+      {
+        type === 'consultation' &&
+          (open ? (
+            <>
+              <p>メールか電話で返事をしたら、「対応済み」にします。受信箱から消えます。</p>
+              {email && (
+                <a href={`mailto:${email}?subject=${encodeURIComponent('【クリニックマッチ】ご相談の件')}`} class="cm-btn-secondary">
+                  メールで返事を書く
+                </a>
+              )}
+              <button type="button" class="cm-btn-primary" data-close={id}>
+                対応済みにする
+              </button>
+            </>
+          ) : (
+            <p>対応済みです。</p>
+          ))
+      }
+      {
+        type === 'wanted' &&
+          (open ? (
+            <>
+              <p>内容を見て、公開するか差し戻すか決めます。合う在庫があれば、その機器ページから案内してください。</p>
+              <button type="button" class="cm-btn-primary" data-publish={id}>
+                公開する
+              </button>
+              <details>
+                <summary class="cm-btn-secondary">差し戻す</summary>
+                <form data-reject={id}>
+                  <label>
+                    伝える理由
+                    <textarea name="reason" rows="3" required class="cm-input" />
+                  </label>
+                  <button type="submit" class="cm-btn-secondary">
+                    差し戻して知らせる
+                  </button>
+                </form>
+              </details>
+            </>
+          ) : (
+            <p>{STATUS[status] ?? status}です。</p>
+          ))
+      }
+    </section>
+  </div>
+</AdminLayout>
+
+<script is:inline>
+  const post = async (button, url, body) => {
+    button.disabled = true;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) {
+      window.location.href = '/admin';
+      return;
+    }
+    button.disabled = false;
+    alert(json.error || 'うまくいきませんでした');
+  };
+  document.querySelectorAll('[data-close]').forEach((b) =>
+    b.addEventListener('click', () => post(b, `/api/admin/consultations/${b.dataset.close}/close`))
+  );
+  document.querySelectorAll('[data-publish]').forEach((b) =>
+    b.addEventListener('click', () => post(b, `/api/admin/posts/wanted/${b.dataset.publish}/publish`))
+  );
+  document.querySelectorAll('form[data-reject]').forEach((f) =>
+    f.addEventListener('submit', (e) => {
+      e.preventDefault();
+      post(f.querySelector('button'), `/api/admin/posts/wanted/${f.dataset.reject}/reject`, { reason: f.reason.value.trim() });
+    })
+  );
+</script>
+
+<style>
+  .ib-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: flex-start;
+  }
+  .ib-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .ib-grid > .ib-card:first-child {
+    flex: 999 1 420px;
+    min-width: 0;
+  }
+  .ib-next {
+    flex: 1 1 260px;
+    display: grid;
+    gap: 10px;
+    box-shadow: inset 0 3px 0 var(--rose);
+  }
+  .ib-next > :is(a, button) {
+    justify-self: start;
+  }
+  .ib-next-label,
+  .ib-status {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--rose-deep);
+  }
+  .ib-rows {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0 16px;
+  }
+  .ib-rows div {
+    display: grid;
+    grid-template-columns: 7em minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ib-rows dt {
+    color: var(--plum-soft);
+  }
+  .ib-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    line-height: 1.8;
+  }
+  .ib-next details summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .ib-next details form {
+    display: grid;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .ib-next details label {
+    display: grid;
+    gap: 4px;
+    font-size: 13px;
+  }
+</style>

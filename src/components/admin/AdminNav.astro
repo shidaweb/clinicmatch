@@ -1,89 +1,61 @@
 ---
-const groups = [
-  {
-    label: '運営',
-    links: [
-      { href: '/admin', label: 'やること', exact: true },
-      { href: '/admin/equipment', label: '機器' },
-      { href: '/admin/crm?source=wanted_requests', label: '探している機器' },
-      { href: '/admin/members', label: '会員' },
-      { href: '/admin/clinics', label: 'クリニック', also: ['/admin/outreach'] },
-    ],
-  },
-  {
-    label: '以前の画面',
-    links: [
-      { href: '/admin/crm', label: '全案件' },
-      { href: '/admin/agreements', label: '仲介契約' },
-      { href: '/admin/deals', label: '売買・請求' },
-      { href: '/admin/analytics', label: '分析' },
-    ],
-  },
+/** 運営画面のメニュー：受信箱・機器・会員の3つだけ。 */
+const links = [
+  { href: '/admin', label: '受信箱', exact: true, also: ['/admin/inbox'] },
+  { href: '/admin/equipment', label: '機器', also: ['/admin/outreach', '/admin/clinics'] },
+  { href: '/admin/members', label: '会員' },
 ];
-const { variant = 'full' } = Astro.props as { variant?: 'full' | 'current' };
+const { count } = Astro.props as { count?: number };
 const path = Astro.url.pathname.replace(/\/$/, '') || '/admin';
-const isActive = (link: { href: string; exact?: boolean; also?: string[] }) => {
-  const prefixes: string[] = [link.href, ...(link.also ?? [])];
-  return link.exact ? path === link.href : prefixes.some((p) => path === p || path.startsWith(`${p}/`));
-};
-const current = groups.flatMap((g) => g.links).find((l) => isActive(l));
+const isActive = (link: { href: string; exact?: boolean; also?: string[] }) =>
+  (link.exact ? path === link.href : path === link.href || path.startsWith(`${link.href}/`)) ||
+  (link.also ?? []).some((p) => path === p || path.startsWith(`${p}/`));
 ---
 
-{variant === 'current' ? (
-  <span class="admin-nav-current">{current?.label ?? '運営メニュー'}</span>
-) : (
-
-<nav aria-label="運営管理" class="admin-nav">
+<nav aria-label="運営メニュー" class="admin-nav">
   {
-    groups.map((group) => (
-      <div class="admin-nav-group">
-        <p>{group.label}</p>
-        {group.links.map((link) => {
-          const active = isActive(link);
-          return (
-            <a href={link.href} aria-current={active ? 'page' : undefined}>
-              {link.label}
-            </a>
-          );
-        })}
-      </div>
+    links.map((link) => (
+      <a href={link.href} aria-current={isActive(link) ? 'page' : undefined}>
+        {link.label}
+        {link.exact && count ? <span class="admin-nav-count">{count}</span> : null}
+      </a>
     ))
   }
 </nav>
-)}
 <style>
   .admin-nav {
-    display: grid;
-    gap: 24px;
-  }
-  .admin-nav-group p {
-    color: var(--plum-soft);
-    font-size: 12px;
-    padding: 0 12px;
-    margin-bottom: 8px;
+    display: flex;
+    gap: 4px;
   }
   .admin-nav a {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    padding: 10px 12px;
+    gap: 6px;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: var(--radius-sm);
     font-size: 14px;
-    border-radius: 6px;
-    color: var(--plum);
+    color: rgb(255 255 255 / 0.78);
+    white-space: nowrap;
   }
   .admin-nav a:hover {
-    background: var(--blush);
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
   }
   .admin-nav a[aria-current='page'] {
-    background: var(--blush);
+    background: rgb(255 255 255 / 0.16);
+    color: #fff;
     font-weight: 700;
-    box-shadow: inset 3px 0 var(--rose-deep);
   }
-  @media (max-width: 1023px) {
-    .admin-nav {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      padding-top: 16px;
-      gap: 16px;
-    }
+  .admin-nav-count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--beam);
+    color: #fff;
+    font-family: var(--font-num);
+    font-size: 12px;
+    line-height: 20px;
+    text-align: center;
   }
 </style>

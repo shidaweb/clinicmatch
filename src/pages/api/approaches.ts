@@ -46,7 +46,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
 
   const admin = createSupabaseAdminClient(locals as never);
   const siteUrl = getSiteUrl(locals as never);
-  const adminUrl = `${siteUrl}/admin/approaches`;
+  const adminUrl = payload.listing_id ? `${siteUrl}/admin/equipment/${payload.listing_id}` : `${siteUrl}/admin`;
 
   if (kind === 'interest' && payload.listing_id) {
     const { data: listing } = await admin

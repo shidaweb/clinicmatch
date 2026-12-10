@@ -8,7 +8,7 @@ test.describe('/admin access control', () => {
   test.skip(!hasSupabaseEnv, 'PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_ANON_KEY が未設定');
 
   test('unauthenticated user is redirected to login', async ({ page }) => {
-    const routes = ['/admin', '/admin/posts', '/admin/consultations', '/admin/threads'];
+    const routes = ['/admin', '/admin/equipment', '/admin/members', '/admin/search'];
 
     for (const route of routes) {
       await page.goto(route);
@@ -32,12 +32,11 @@ test.describe('/admin page smoke (with admin credentials)', () => {
     await page.getByLabel('パスワード').fill(adminPassword!);
     await page.getByRole('button', { name: 'ログイン' }).click();
     await expect(page).toHaveURL(/\/admin$/);
-    await expect(page.getByRole('heading', { level: 1, name: '今日の対応' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '受信箱' })).toBeVisible();
 
     const checks: Array<{ href: string; heading: string }> = [
-      { href: '/admin/consultations', heading: '相談一覧' },
-      { href: '/admin/threads', heading: '仲介・メッセージ' },
-      { href: '/admin/deals', heading: '売買契約・請求管理' },
+      { href: '/admin/equipment', heading: '機器' },
+      { href: '/admin/members', heading: '会員' },
     ];
 
     for (const check of checks) {

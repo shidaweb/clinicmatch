@@ -1,9 +1,8 @@
 ---
 /**
  * 運営管理（/admin）の枠組み。運営スタッフが長時間使う業務画面なので、公開サイトより密度を高くしている。
- * 上：インク地の細いトップバー（ロゴ＋「運営管理」、公開サイト・マイページ・ログアウト）
- * PC（1024px 以上）：左に業務メニュー（AdminNav）、右に作業領域（最大 1440px）
- * SP・タブレット：トップバーの下に開閉式メニュー（details）
+ * 上：インク地のトップバー（ロゴ、メニュー「受信箱・機器・会員」、検索、公開サイト・ログアウト）
+ * その下に作業領域（最大 1240px、中央寄せ）。SP では検索がメニューの下に回り込む。
  *
  * このファイルのグローバルスタイル（is:global）に、運営画面で共有する部品を置いている。
  *   - .adm-status[data-tone]        … 状態タグ（ok=完了・公開／warn=対応中・審査中／danger=差し戻し・期限超過／neutral=下書き・保管／outline=相手待ち）
@@ -26,7 +25,7 @@ interface Props {
   title?: string;
   subtitle?: string;
   maxWidth?: '3xl' | '4xl' | '5xl' | '6xl';
-  /** 見出しの上に出す戻りリンク（例：{ href: '/admin/crm', label: '全案件へ' }） */
+  /** 見出しの上に出す戻りリンク（例：{ href: '/admin', label: '受信箱' }） */
   back?: { href: string; label: string };
 }
 const { metadata, title, subtitle, maxWidth = '5xl', back } = Astro.props;
@@ -37,21 +36,23 @@ const hasActions = Astro.slots.has('actions');
   <div class="admin-shell">
     <a href="#admin-content" class="admin-skip">本文へ移動</a>
     <header class="admin-topbar">
-      <a href="/admin" class="admin-brand" aria-label="クリニックマッチ 運営管理トップ">
-        <Logo tone="light" />
-        <span class="admin-brand-label">運営管理</span>
+      <a href="/admin" class="admin-brand" aria-label="クリニックマッチ 運営管理 受信箱">
+        <Logo tone="light" compact />
+        <span class="admin-brand-label">運営</span>
       </a>
+      <AdminNav />
+      <form action="/admin/search" method="get" role="search" class="admin-search">
+        <Icon name="tabler:search" aria-hidden="true" />
+        <label for="admin-q" class="sr-only">検索</label>
+        <input id="admin-q" name="q" type="search" placeholder="機器名・クリニック名で検索" value={Astro.url.pathname.startsWith('/admin/search') ? (Astro.url.searchParams.get('q') ?? '') : ''} />
+      </form>
       <nav aria-label="サイトへの移動" class="admin-site-nav">
-        <a href="/" class="admin-site-link">
+        <a href="/" class="admin-site-link" title="公開サイト">
           <Icon name="tabler:world" aria-hidden="true" />
           <span>公開サイト</span>
         </a>
-        <a href="/account" class="admin-site-link">
-          <Icon name="tabler:user-circle" aria-hidden="true" />
-          <span>マイページ</span>
-        </a>
         <form method="post" action="/api/auth/logout">
-          <button type="submit" class="admin-site-link">
+          <button type="submit" class="admin-site-link" title="ログアウト">
             <Icon name="tabler:logout" aria-hidden="true" />
             <span>ログアウト</span>
           </button>
@@ -59,18 +60,6 @@ const hasActions = Astro.slots.has('actions');
       </nav>
     </header>
     <div class="admin-workspace">
-      <aside class="admin-sidebar">
-        <div class="admin-sidebar-inner"><AdminNav /></div>
-      </aside>
-      <details class="admin-mobile-nav">
-        <summary>
-          <Icon name="tabler:menu-2" aria-hidden="true" class="admin-mobile-nav-icon" />
-          <span class="admin-mobile-nav-title">運営メニュー</span>
-          <AdminNav variant="current" />
-          <Icon name="tabler:chevron-down" aria-hidden="true" class="admin-mobile-nav-chevron" />
-        </summary>
-        <div class="admin-mobile-nav-body"><AdminNav /></div>
-      </details>
       <main
         id="admin-content"
         class:list={['admin-content', { 'admin-content-narrow': ['3xl', '4xl'].includes(maxWidth) }]}
@@ -120,11 +109,11 @@ const hasActions = Astro.slots.has('actions');
   /* ---- トップバー（インク地） ---- */
   .admin-topbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-height: 52px;
-    padding: 0 20px;
+    gap: 8px 16px;
+    min-height: 56px;
+    padding: 6px 20px;
     background: var(--ink);
     color: #fff;
   }
@@ -189,26 +178,57 @@ const hasActions = Astro.slots.has('actions');
 
   /* ---- 作業領域 ---- */
   .admin-workspace {
-    display: grid;
-    grid-template-columns: 224px minmax(0, 1fr);
-    min-height: calc(100vh - 52px);
+    min-height: calc(100vh - 56px);
   }
-  .admin-sidebar {
-    border-right: 1px solid var(--line);
-    background: var(--surface);
+  .admin-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 1 340px;
+    min-width: 0;
+    margin-left: auto;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    background: rgb(255 255 255 / 0.1);
   }
-  .admin-sidebar-inner {
-    position: sticky;
-    top: 0;
-    max-height: 100vh;
-    overflow-y: auto;
-    padding: 20px 12px 32px;
+  .admin-search svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: rgb(255 255 255 / 0.7);
+  }
+  .admin-search input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 14px;
+  }
+  .admin-search input::placeholder {
+    color: rgb(255 255 255 / 0.6);
+  }
+  .admin-search input:focus {
+    outline: none;
+  }
+  .admin-search:focus-within {
+    outline: 2px solid var(--beam-glow);
+  }
+  .admin-site-link span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .admin-content {
     min-width: 0;
     width: 100%;
-    max-width: 1440px;
-    padding: 24px 32px 72px;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 28px 32px 72px;
   }
   .admin-content-narrow {
     max-width: 960px;
@@ -266,68 +286,14 @@ const hasActions = Astro.slots.has('actions');
     gap: 8px;
   }
 
-  /* ---- SP・タブレット：開閉式メニュー ---- */
-  .admin-mobile-nav {
-    display: none;
-  }
-  .admin-mobile-nav summary {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    list-style: none;
-    cursor: pointer;
-  }
-  .admin-mobile-nav summary::-webkit-details-marker {
-    display: none;
-  }
-  .admin-mobile-nav-icon {
-    width: 20px;
-    height: 20px;
-    color: var(--ink-soft);
-  }
-  .admin-mobile-nav-title {
-    font-size: 13px;
-    color: var(--ink-soft);
-  }
-  .admin-mobile-nav-title + .admin-nav-current::before {
-    content: '';
-    display: inline-block;
-    width: 1px;
-    height: 12px;
-    margin-right: 10px;
-    background: var(--line-strong);
-    vertical-align: -1px;
-  }
-  .admin-mobile-nav-chevron {
-    width: 18px;
-    height: 18px;
-    margin-left: auto;
-    color: var(--ink-soft);
-    transition: transform var(--dur-fast) ease;
-  }
-  .admin-mobile-nav[open] .admin-mobile-nav-chevron {
-    transform: rotate(180deg);
-  }
-  .admin-mobile-nav-body {
-    padding: 4px 0 20px;
-  }
-
   @media (max-width: 1023px) {
-    .admin-workspace {
-      display: block;
-    }
-    .admin-sidebar {
-      display: none;
-    }
-    .admin-mobile-nav {
-      display: block;
-      padding: 0 24px;
-      border-bottom: 1px solid var(--line);
-      background: var(--surface);
-    }
     .admin-content {
       padding: 20px 24px 56px;
+    }
+    .admin-search {
+      order: 10;
+      flex: 1 1 100%;
+      margin-left: 0;
     }
   }
   @media (max-width: 639px) {
@@ -358,9 +324,6 @@ const hasActions = Astro.slots.has('actions');
     .admin-site-link svg {
       width: 20px;
       height: 20px;
-    }
-    .admin-mobile-nav {
-      padding: 0 16px;
     }
     .admin-content {
       padding: 20px 16px 48px;

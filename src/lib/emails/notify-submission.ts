@@ -29,7 +29,7 @@ export async function notifyListingSubmission(
     id: params.id,
     title,
     orgId: params.orgId,
-    adminUrl: `${siteUrl}/admin/crm/listings/${params.id}`,
+    adminUrl: `${siteUrl}/admin/equipment/${params.id}`,
   });
   await sendAdminEmail(a.subject, a.html, locals);
 }
@@ -60,7 +60,7 @@ export async function notifyWantedSubmission(
     id: params.id,
     title,
     orgId: params.orgId,
-    adminUrl: `${siteUrl}/admin/crm/wanted_requests/${params.id}`,
+    adminUrl: `${siteUrl}/admin/inbox/wanted/${params.id}`,
   });
   await sendAdminEmail(a.subject, a.html, locals);
 }

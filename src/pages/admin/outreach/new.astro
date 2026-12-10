@@ -47,7 +47,7 @@ const defaultChecked = new Set(
   (anySameModel ? open.filter((c) => c.sameModel) : open).slice(0, 30).map((c) => c.prospect.id)
 );
 const preview = open[0] ? buildDraft(kind, open[0].prospect, open[0], src, getSiteUrl(Astro.locals as never)) : null;
-const backHref = src.listing ? `/admin/equipment/${src.listing.id}` : `/admin/crm/wanted_requests/${src.wanted!.id}`;
+const backHref = src.listing ? `/admin/equipment/${src.listing.id}` : `/admin/inbox/wanted/${src.wanted!.id}`;
 ---
 
 <AdminLayout

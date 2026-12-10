@@ -3,7 +3,7 @@ export const prerender = false;
 import AdminLayout from '~/layouts/AdminLayout.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
-import { STAGES, STAGE_LABELS, listingStage, machineName } from '~/lib/admin-equipment';
+import { STAGE_LABELS, listingStage, machineName } from '~/lib/admin-equipment';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
@@ -58,12 +58,16 @@ const rows = (listingsRes.data ?? []).map((l) => {
 });
 const current = Astro.url.searchParams.get('stage') ?? '';
 const shown = current ? rows.filter((r) => r.stage === current) : rows.filter((r) => r.stage !== 'done');
-const tabs = [{ key: '', label: '進行中すべて' }, ...STAGES, { key: 'rejected', label: '差し戻し' }];
+const tabs = [
+  { key: '', label: '進行中' },
+  { key: 'done', label: STAGE_LABELS.done ?? '成約・終了' },
+  { key: 'rejected', label: '差し戻し' },
+];
 const count = (key: string) => (key ? rows.filter((r) => r.stage === key).length : rows.filter((r) => r.stage !== 'done').length);
 const yen = (v: number | null) => (v ? `${v.toLocaleString('ja-JP')}円` : '価格未設定');
 ---
 
-<AdminLayout title="機器" subtitle="機器1台ごとに、確認から成約・精算までを1ページで進めます。" metadata={{ title: '機器｜運営管理' }} maxWidth="6xl">
+<AdminLayout title="機器" subtitle="機器を開くと、問い合わせのやり取りから契約・入金確認までそのページで進められます。" metadata={{ title: '機器｜運営管理' }} maxWidth="6xl">
   {listingsRes.error && <p role="alert" class="crm-warning mb-4">機器を取得できませんでした。</p>}
   <nav class="eq-tabs" aria-label="段階で絞り込む">
     {
