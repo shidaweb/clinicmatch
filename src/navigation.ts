@@ -4,22 +4,14 @@ import { MARKET_CATEGORIES } from './lib/categories';
 export const headerData = {
   links: [
     { text: '在庫をさがす', href: '/cases?view=active' },
-    { text: '消耗品', href: '/cases?view=active&listingKind=consumable' },
-    { text: '成約事例', href: '/cases?view=done' },
-    { text: '読み物', href: getBlogPermalink() },
+    { text: '売りたい方へ', href: '/contact/sell' },
   ],
   actions: [
     {
       text: 'マイページ',
       href: '/account',
       variant: 'tertiary' as const,
-      class: 'max-[479px]:hidden border border-line rounded-pill px-4 py-2 text-sm font-medium text-plum hover:bg-cream',
-    },
-    {
-      text: '相談する',
-      href: '/contact',
-      variant: 'primary' as const,
-      class: 'text-sm',
+      class: 'border border-line rounded-pill px-4 py-2 text-sm font-medium text-plum hover:bg-cream',
     },
   ],
   showConsult: false,
@@ -33,10 +25,7 @@ export const footerData = {
       title: 'サービス',
       links: [
         { text: '在庫をさがす', href: '/cases?view=active' },
-        { text: '消耗品をさがす', href: '/cases?view=active&listingKind=consumable' },
-        { text: '売りたいを出す', href: '/contact/sell' },
-        { text: '買いたいを出す', href: '/contact/buy' },
-        { text: '出品・購入を相談する', href: '/contact' },
+        { text: '売りたい方へ', href: '/contact/sell' },
         { text: '成約事例', href: '/cases?view=done' },
         { text: '中古売買ガイド', href: '/guide' },
       ],
@@ -69,7 +58,8 @@ export const footerData = {
     { text: '利用規約', href: '/terms' },
     { text: 'プライバシーポリシー', href: '/privacy' },
   ],
-  footNote: '© 2026 あるそら株式会社 all rights reserved.',
+  footNote:
+    'クリニックマッチは中古美容医療機器の売買を仲介するサービスです。運営は売主・買主にはなりません。売買が成立したときに、売り手から成約額の6%を仲介手数料としていただきます。<br />© 2026 あるそら株式会社 all rights reserved.',
   operator: { text: 'あるそら株式会社（ALSOLA Inc.）', href: 'https://alsola.co.jp/ja/' },
   sisterSites: [
   {
