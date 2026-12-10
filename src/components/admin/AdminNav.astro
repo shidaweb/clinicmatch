@@ -1,9 +1,11 @@
 ---
-/** 運営画面のメニュー：受信箱・機器・会員の3つだけ。 */
+/** 運営画面のメニュー：受信箱・機器・会員・クリニック情報。 */
 const links = [
   { href: '/admin', label: '受信箱', exact: true, also: ['/admin/inbox'] },
-  { href: '/admin/equipment', label: '機器', also: ['/admin/outreach', '/admin/clinics'] },
+  { href: '/admin/equipment', label: '機器' },
   { href: '/admin/members', label: '会員' },
+  // 美容クリニックの名簿・メニュー・機器のデータと、クリニックへの案内
+  { href: '/admin/clinics', label: 'クリニック情報', also: ['/admin/outreach'] },
 ];
 const { count } = Astro.props as { count?: number };
 const path = Astro.url.pathname.replace(/\/$/, '') || '/admin';

@@ -312,6 +312,16 @@ const hasActions = Astro.slots.has('actions');
     .admin-brand {
       gap: 8px;
     }
+    /* SP：1段目にロゴと公開サイト・ログアウト、2段目にメニュー、3段目に検索 */
+    .admin-site-nav {
+      order: 1;
+      margin-left: auto;
+    }
+    .admin-topbar .admin-nav {
+      order: 2;
+      flex: 1 1 100%;
+      overflow-x: auto;
+    }
     .admin-site-link {
       width: 40px;
       height: 40px;
