@@ -46,8 +46,6 @@ import { UI } from 'astrowind:config';
     let lastKnownScrollPosition = window.scrollY;
     let ticking = true;
 
-    // モバイルメニューは Header.astro 側で完結させる（旧 AstroWind のトグル処理は撤去）
-
     attachEvent('[data-aw-toggle-color-scheme]', 'click', function () {
       if (defaultTheme.endsWith(':only')) {
         return;
@@ -131,13 +129,48 @@ import { UI } from 'astrowind:config';
     document.body.classList.remove('overflow-hidden');
   };
 
+  function closeMobileMenu() {
+    const toggle = document.querySelector('[data-aw-toggle-menu]');
+    toggle?.classList.remove('expanded');
+    toggle?.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('overflow-hidden');
+    document.getElementById('header')?.classList.remove('h-screen');
+    document.getElementById('header')?.classList.remove('expanded');
+    document.getElementById('header')?.classList.remove('bg-page');
+    document.querySelector('#header nav')?.classList.add('hidden');
+    document.querySelector('#header > div > div:last-child')?.classList.add('hidden');
+  }
+  function toggleMobileMenu(elem) {
+    elem.classList.toggle('expanded');
+    elem.setAttribute('aria-expanded', elem.classList.contains('expanded') ? 'true' : 'false');
+    document.body.classList.toggle('overflow-hidden');
+    document.getElementById('header')?.classList.toggle('h-screen');
+    document.getElementById('header')?.classList.toggle('expanded');
+    document.getElementById('header')?.classList.toggle('bg-page');
+    document.querySelector('#header nav')?.classList.toggle('hidden');
+    document.querySelector('#header > div > div:last-child')?.classList.toggle('hidden');
+  }
+  // モバイルメニュー（ハンバーガー）。ヘッダーはページ移動のたびに差し替わるので、document で一度だけ受ける
+  document.addEventListener('click', function (e) {
+    const target = e.target instanceof Element ? e.target : null;
+    const toggle = target?.closest('[data-aw-toggle-menu]');
+    if (toggle) return toggleMobileMenu(toggle);
+    if (target?.closest('#header nav a')) closeMobileMenu();
+  });
+  // 画面幅が変わったら（スマホ⇔PC）開いたメニューを閉じる
+  window.matchMedia('(max-width: 1023px)').addEventListener('change', closeMobileMenu);
+
   window.onload = onLoad;
-  window.onpageshow = onPageShow;
+  window.onpageshow = function () {
+    onPageShow();
+    closeMobileMenu();
+  };
 
   document.addEventListener('astro:after-swap', () => {
     initTheme();
     onLoad();
     onPageShow();
+    closeMobileMenu();
   });
 
 </script>
