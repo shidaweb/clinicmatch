@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 
+import { Icon } from 'astro-icon/components';
 import AccountLayout from '~/layouts/AccountLayout.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseServerClient } from '~/lib/supabase/server';
@@ -33,156 +34,226 @@ const metadata = { title: '買いたいを編集' };
 <AccountLayout
   metadata={metadata}
   title="買いたいを編集"
-  subtitle={`ステータス: ${POST_STATUS_LABELS[wanted.status] ?? wanted.status}`}
-  maxWidth="2xl"
+  subtitle={`ステータス：${POST_STATUS_LABELS[wanted.status] ?? wanted.status}`}
+  back={{ href: '/account/wanted', label: '買いたい一覧' }}
 >
-  <a href="/account/wanted" class="cm-link text-sm mb-6 inline-block">← 買いたい一覧</a>
   {
     isPendingReview && (
-      <p class="cm-card mb-6 p-4 text-sm text-plum">
-        審査中の買いたいです。保存すると、修正した内容でそのまま審査を続けます。再提出は不要です。
+      <p class="acct-notice acct-notice--info">
+        <Icon name="tabler:info-circle" aria-hidden="true" />
+        <span>
+          <span class="nb">審査中の買いたいです。</span>
+          <span class="nb">保存すると、修正した内容でそのまま審査を続けます。</span>
+          <span class="nb">再提出は不要です。</span>
+        </span>
       </p>
     )
   }
 
-  <form id="wanted-form" class="cm-card p-6 space-y-4">
-    <div>
-      <label class="cm-label">カテゴリ</label>
-      <select name="category_slug" required class="cm-input">
-        {
-          MARKET_CATEGORIES.map((c) => (
-            <option value={c.slug} selected={wanted.category_slug === c.slug}>
-              {c.name}
-            </option>
-          ))
-        }
-      </select>
-    </div>
-    <div class="grid sm:grid-cols-2 gap-4">
-      <div>
-        <label class="cm-label">メーカー</label>
-        <input id="wanted-maker" name="maker" value={wanted.maker ?? ''} class="cm-input" />
-      </div>
-      <div>
-        <label class="cm-label">機種名</label>
-        <input id="wanted-model" name="model" value={wanted.model ?? ''} class="cm-input" />
-      </div>
-    </div>
-    <div>
-      <label class="cm-label">希望する出品種別</label>
-      <select id="wanted-listing-kind" name="listing_kind_pref" class="cm-input">
-        <option value="device" selected={wanted.listing_kind_pref === 'device'}>機器本体</option>
-        <option value="consumable_valid" selected={wanted.listing_kind_pref === 'consumable_valid'}
-          >消耗品（期限内）</option
-        >
-        <option value="consumable_expired" selected={wanted.listing_kind_pref === 'consumable_expired'}
-          >消耗品（期限切れ・研修用）</option
-        >
-      </select>
-    </div>
-    <section
-      id="wanted-consumable-fields"
-      class:list={[
-        'rounded-card border border-line bg-cream p-4 space-y-4',
-        wanted.listing_kind_pref === 'device' && 'hidden',
-      ]}
-    >
-      <div>
-        <label class="cm-label">希望消耗品</label>
-        <select
-          id="wanted-consumable-master-id"
-          name="consumable_master_id"
-          class="cm-input"
-          data-initial={wanted.consumable_master_id ?? ''}
-        >
-          <option value="">メーカー・機種名に紐づく品目を選択</option>
-        </select>
-      </div>
-      <div class="grid sm:grid-cols-2 gap-4">
-        <label class="inline-flex items-center gap-2 text-sm">
-          <input type="checkbox" name="only_unexpired" value="true" checked={wanted.only_unexpired === true} />
-          期限内のみ希望
-        </label>
-        <div>
-          <label class="cm-label">最低残ショット数（任意）</label>
-          <input
-            name="min_remaining_shots"
-            type="number"
-            min="0"
-            value={wanted.min_remaining_shots ?? ''}
-            class="cm-input"
-          />
-        </div>
-      </div>
-      <div>
-        <label class="cm-label">開封状態の希望</label>
-        <select name="open_state_pref" class="cm-input">
-          <option value="" selected={!wanted.open_state_pref}>指定なし</option>
-          <option value="sealed_only" selected={wanted.open_state_pref === 'sealed_only'}>未開封のみ</option>
-          <option value="opened_allowed" selected={wanted.open_state_pref === 'opened_allowed'}
-            >開封済み可（使用済み不可）</option
-          >
-          <option value="used_allowed" selected={wanted.open_state_pref === 'used_allowed'}>使用済み可</option>
-        </select>
-      </div>
-    </section>
-    <div class="grid sm:grid-cols-2 gap-4">
-      <div>
-        <label class="cm-label">予算（円）</label>
-        <input name="budget" type="number" value={wanted.budget ?? ''} class="cm-input" />
-      </div>
-      <div>
-        <label class="cm-label">希望時期</label>
-        <input name="desired_timing" value={wanted.desired_timing ?? ''} class="cm-input" />
-      </div>
-    </div>
-    <div class="grid sm:grid-cols-2 gap-4">
-      <div>
-        <label class="cm-label">希望エリア（都道府県）</label>
-        <select name="area_prefecture" class="cm-input">
+  <div class="acct-form-layout">
+    <div class="acct-form-col">
+      <form id="wanted-form" class="acct-form">
+        <section class="acct-form-section" aria-labelledby="wf-device-title">
+          <header class="acct-form-section-head">
+            <h2 id="wf-device-title" class="acct-form-section-title">
+              <span class="acct-form-section-num">01</span>探している機器
+            </h2>
+          </header>
+          <div class="acct-form-fields">
+            <div class="acct-field">
+              <label class="cm-label" for="wf-category">カテゴリ<span class="acct-req">必須</span></label>
+              <select id="wf-category" name="category_slug" required class="cm-input">
+                {
+                  MARKET_CATEGORIES.map((c) => (
+                    <option value={c.slug} selected={wanted.category_slug === c.slug}>
+                      {c.name}
+                    </option>
+                  ))
+                }
+              </select>
+            </div>
+            <div class="acct-field-row">
+              <div class="acct-field">
+                <label class="cm-label" for="wanted-maker">メーカー<span class="acct-opt">任意</span></label>
+                <input id="wanted-maker" name="maker" value={wanted.maker ?? ''} class="cm-input" />
+              </div>
+              <div class="acct-field">
+                <label class="cm-label" for="wanted-model">機種名<span class="acct-opt">任意</span></label>
+                <input id="wanted-model" name="model" value={wanted.model ?? ''} class="cm-input" />
+              </div>
+            </div>
+            <div class="acct-field">
+              <label class="cm-label" for="wanted-listing-kind">希望する出品種別</label>
+              <select id="wanted-listing-kind" name="listing_kind_pref" class="cm-input">
+                <option value="device" selected={wanted.listing_kind_pref === 'device'}>機器本体</option>
+                <option value="consumable_valid" selected={wanted.listing_kind_pref === 'consumable_valid'}
+                  >消耗品（期限内）</option
+                >
+                <option value="consumable_expired" selected={wanted.listing_kind_pref === 'consumable_expired'}
+                  >消耗品（期限切れ・研修用）</option
+                >
+              </select>
+            </div>
+            <section
+              id="wanted-consumable-fields"
+              class:list={['acct-subpanel', wanted.listing_kind_pref === 'device' && 'hidden']}
+              aria-label="消耗品の希望"
+            >
+              <p class="acct-subpanel-title">消耗品の希望</p>
+              <div class="acct-form-fields">
+                <div class="acct-field">
+                  <label class="cm-label" for="wanted-consumable-master-id">希望消耗品</label>
+                  <select
+                    id="wanted-consumable-master-id"
+                    name="consumable_master_id"
+                    class="cm-input"
+                    data-initial={wanted.consumable_master_id ?? ''}
+                  >
+                    <option value="">メーカー・機種名に紐づく品目を選択</option>
+                  </select>
+                </div>
+                <div class="acct-field-row">
+                  <div class="acct-field">
+                    <label class="cm-label" for="wf-min-shots">最低残ショット数<span class="acct-opt">任意</span></label>
+                    <input
+                      id="wf-min-shots"
+                      name="min_remaining_shots"
+                      type="number"
+                      min="0"
+                      value={wanted.min_remaining_shots ?? ''}
+                      class="cm-input"
+                    />
+                  </div>
+                  <div class="acct-field">
+                    <label class="cm-label" for="wf-open-state">開封状態の希望</label>
+                    <select id="wf-open-state" name="open_state_pref" class="cm-input">
+                      <option value="" selected={!wanted.open_state_pref}>指定なし</option>
+                      <option value="sealed_only" selected={wanted.open_state_pref === 'sealed_only'}>未開封のみ</option>
+                      <option value="opened_allowed" selected={wanted.open_state_pref === 'opened_allowed'}
+                        >開封済み可（使用済み不可）</option
+                      >
+                      <option value="used_allowed" selected={wanted.open_state_pref === 'used_allowed'}
+                        >使用済み可</option
+                      >
+                    </select>
+                  </div>
+                </div>
+                <label class="acct-check">
+                  <input type="checkbox" name="only_unexpired" value="true" checked={wanted.only_unexpired === true} />
+                  <span>期限内のみ希望</span>
+                </label>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="acct-form-section" aria-labelledby="wf-terms-title">
+          <header class="acct-form-section-head">
+            <h2 id="wf-terms-title" class="acct-form-section-title">
+              <span class="acct-form-section-num">02</span>予算・時期・エリア
+            </h2>
+            <p class="acct-form-section-lead">予算を空欄にすると「応相談」として掲載します。</p>
+          </header>
+          <div class="acct-form-fields">
+            <div class="acct-field-row">
+              <div class="acct-field">
+                <label class="cm-label" for="wf-budget">予算</label>
+                <div class="acct-unit" data-unit="円">
+                  <input
+                    id="wf-budget"
+                    name="budget"
+                    type="number"
+                    value={wanted.budget ?? ''}
+                    class="cm-input num"
+                    inputmode="numeric"
+                  />
+                </div>
+              </div>
+              <div class="acct-field">
+                <label class="cm-label" for="wf-timing">希望時期</label>
+                <input id="wf-timing" name="desired_timing" value={wanted.desired_timing ?? ''} class="cm-input" />
+              </div>
+            </div>
+            <div class="acct-field-row">
+              <div class="acct-field">
+                <label class="cm-label" for="wf-pref">希望エリア（都道府県）</label>
+                <select id="wf-pref" name="area_prefecture" class="cm-input">
+                  {
+                    PREFECTURES.map((pref) => (
+                      <option value={pref} selected={pref === (wanted.area_prefecture ?? org?.prefecture)}>
+                        {pref}
+                      </option>
+                    ))
+                  }
+                </select>
+              </div>
+              <div class="acct-field">
+                <label class="cm-label" for="wf-city">市区町村</label>
+                <input id="wf-city" name="area_city" value={wanted.area_city ?? org?.city ?? ''} class="cm-input" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="acct-form-section" aria-labelledby="wf-notes-title">
+          <header class="acct-form-section-head">
+            <h2 id="wf-notes-title" class="acct-form-section-title">
+              <span class="acct-form-section-num">03</span>要件
+            </h2>
+          </header>
+          <div class="acct-field">
+            <label class="cm-label" for="wf-requirements">要件・補足<span class="acct-opt">任意</span></label>
+            <textarea id="wf-requirements" name="requirements" rows="4" class="cm-input"
+              >{wanted.requirements ?? ''}</textarea
+            >
+          </div>
+        </section>
+
+        <div class="acct-submitbar">
+          <div class="acct-submitbar-msg">
+            <p class="acct-submitbar-hint">
+              {isPendingReview ? '保存した内容で審査を続けます。' : '審査に提出すると、運営が確認してから公開します。'}
+            </p>
+            <p id="wanted-status" class="acct-submitbar-status hidden" role="status"></p>
+          </div>
           {
-            PREFECTURES.map((pref) => (
-              <option value={pref} selected={pref === (wanted.area_prefecture ?? org?.prefecture)}>
-                {pref}
-              </option>
-            ))
+            isPendingReview ? (
+              <div class="acct-submitbar-actions">
+                <button type="submit" name="action" value="draft" class="cm-btn-primary">
+                  変更を保存
+                </button>
+              </div>
+            ) : (
+              <div class="acct-submitbar-actions">
+                <button type="submit" name="action" value="draft" class="cm-btn-secondary">
+                  下書きを保存
+                </button>
+                <button type="submit" name="action" value="submit" class="cm-btn-primary">
+                  審査に提出する
+                </button>
+              </div>
+            )
           }
-        </select>
-      </div>
-      <div>
-        <label class="cm-label">市区町村</label>
-        <input name="area_city" value={wanted.area_city ?? org?.city ?? ''} class="cm-input" />
-      </div>
-    </div>
-    <div>
-      <label class="cm-label">要件</label>
-      <textarea name="requirements" rows="4" class="cm-input">{wanted.requirements ?? ''}</textarea>
-    </div>
-    {
-      isPendingReview ? (
-        <div class="flex gap-3">
-          <button type="submit" name="action" value="draft" class="cm-btn-primary">
-            変更を保存
-          </button>
         </div>
-      ) : (
-        <div class="flex gap-3">
-          <button
-            type="submit"
-            name="action"
-            value="draft"
-            class="rounded-xl border border-line px-5 py-2.5 text-sm text-plum"
-          >
-            保存
-          </button>
-          <button type="submit" name="action" value="submit" class="cm-btn-primary">
-            審査に提出
-          </button>
-        </div>
-      )
-    }
-    <p id="wanted-status" class="text-sm text-plum-soft hidden"></p>
-  </form>
+      </form>
+    </div>
+
+    <aside class="acct-form-aside" aria-labelledby="wf-check-title">
+      <div class="acct-aside-card">
+        <h2 id="wf-check-title" class="acct-aside-title">公開と連絡先について</h2>
+        <ul class="acct-aside-list">
+          <li>
+            <Icon name="tabler:lock" aria-hidden="true" />
+            <span><strong>クリニック名は公開されません</strong>公開ページに出るのは希望機種・予算・エリアなどの条件です。</span>
+          </li>
+          <li>
+            <Icon name="tabler:circle-check" aria-hidden="true" />
+            <span><strong>連絡先は合意後に開示</strong>売り手と双方が条件に合意してから、運営が連絡先を開示します。</span>
+          </li>
+        </ul>
+      </div>
+    </aside>
+  </div>
 </AccountLayout>
 
 <script define:vars={{ wantedId: wanted.id }}>

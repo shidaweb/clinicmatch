@@ -1,5 +1,5 @@
 ---
-import Button from '~/components/ui/Button.astro';
+import { Icon } from 'astro-icon/components';
 import FAQPageJsonLd from '~/components/seo/FAQPageJsonLd.astro';
 import RelatedPosts from '~/components/blog/RelatedPosts.astro';
 import type { Post } from '~/types';
@@ -22,29 +22,36 @@ const FORM_BUY = getPermalink('contact/buy');
 const LINE_URL = 'https://lin.ee/vepVhWc';
 ---
 
-<section class="mx-auto px-6 sm:px-6 max-w-3xl mt-12 pt-10 border-t border-line" aria-labelledby="article-footer-heading">
-  <h2 id="article-footer-heading" class="text-xl font-bold font-heading text-plum mb-6">
-    この記事に関するご相談
-  </h2>
-
-  <div class="flex flex-wrap gap-4 mb-6">
-    <Button href="/cases?view=active" variant="secondary">在庫をさがす</Button>
-    <Button href={FORM_SELL} variant="primary">売却を相談する</Button>
-    <Button href={FORM_BUY} variant="secondary">購入を相談する</Button>
-    <Button href={LINE_URL} variant="line" target="_blank" rel="noopener noreferrer">LINEで相談</Button>
+<section class="mx-auto mb-16 mt-10 max-w-3xl px-4 sm:px-6" aria-labelledby="article-footer-heading">
+  <div class="rounded-[var(--radius-lg)] border border-line bg-surface p-6 md:p-8">
+    <h2 id="article-footer-heading" class="cm-heading text-[20px] md:text-[22px]">この記事に関する相談</h2>
+    <p class="mt-2 text-[14px] leading-[1.8] text-ink-soft">
+      <span class="nb">機種や条件が決まっていなくても相談できます。</span><span class="nb"
+        >クリニック名は公開されません。</span
+      >
+    </p>
+    <div class="mt-5 grid gap-2.5 sm:grid-cols-2">
+      <a href={FORM_SELL} class="cm-btn-primary">売却を相談する</a>
+      <a href={FORM_BUY} class="cm-btn-secondary">購入を相談する</a>
+      <a href="/cases?view=active" class="cm-btn-secondary">在庫をさがす</a>
+      <a href={LINE_URL} target="_blank" rel="noopener noreferrer" class="cm-btn-secondary">
+        <Icon name="tabler:brand-line" class="h-5 w-5 text-[#06C755]" aria-hidden="true" />
+        LINEで相談する
+      </a>
+    </div>
   </div>
 
   {
     faqs.length > 0 && (
       <>
         <FAQPageJsonLd faqs={faqs} />
-        <div class="mb-10">
-          <h3 class="text-lg font-bold font-heading text-plum mb-4">よくある質問</h3>
-          <dl class="space-y-4">
+        <div class="mt-12">
+          <h3 class="cm-heading text-[18px] md:text-[20px]">よくある質問</h3>
+          <dl class="mt-4 divide-y divide-line border-y border-line">
             {faqs.map((faq) => (
-              <div class="cm-card p-4">
-                <dt class="font-semibold text-plum">{faq.q}</dt>
-                <dd class="mt-2 text-plum-soft text-sm leading-relaxed">{faq.a}</dd>
+              <div class="py-4">
+                <dt class="text-[15px] font-bold leading-[1.6] text-ink">{faq.q}</dt>
+                <dd class="mt-1.5 text-[14px] leading-[1.85] text-ink-soft">{faq.a}</dd>
               </div>
             ))}
           </dl>
@@ -53,5 +60,7 @@ const LINE_URL = 'https://lin.ee/vepVhWc';
     )
   }
 
-  <RelatedPosts post={post} />
+  <div class="mt-14">
+    <RelatedPosts post={post} />
+  </div>
 </section>

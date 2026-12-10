@@ -2,8 +2,10 @@
 export const prerender = false;
 
 import AccountLayout from '~/layouts/AccountLayout.astro';
+import EquipmentPhoto from '~/components/EquipmentPhoto.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseServerClient } from '~/lib/supabase/server';
+import { categoryName } from '~/lib/categories';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile) return Astro.redirect('/auth/login');
@@ -11,23 +13,325 @@ if (!profile) return Astro.redirect('/auth/login');
 const supabase = createSupabaseServerClient(Astro.cookies, Astro.locals as never);
 const { data: approaches } = await supabase
   .from('approaches')
-  .select('id, kind, status, message, created_at, listing_id, wanted_request_id')
+  .select('id, kind, status, message, created_at, listing_id, wanted_request_id, from_org_id, price, budget')
   .order('created_at', { ascending: false })
   .limit(50);
+
+// 対象の機種名（表示用）。見えない対象はカテゴリ名なしで表示する。
+type Subject = { id: string; maker: string | null; model: string | null; category_slug: string | null };
+const listingIds = [...new Set((approaches ?? []).map((a) => a.listing_id).filter(Boolean))] as string[];
+const wantedIds = [...new Set((approaches ?? []).map((a) => a.wanted_request_id).filter(Boolean))] as string[];
+const [{ data: listingSubjects }, { data: wantedSubjects }] = await Promise.all([
+  listingIds.length
+    ? supabase.from('listings').select('id, maker, model, category_slug').in('id', listingIds)
+    : Promise.resolve({ data: [] as Subject[] }),
+  wantedIds.length
+    ? supabase.from('wanted_requests').select('id, maker, model, category_slug').in('id', wantedIds)
+    : Promise.resolve({ data: [] as Subject[] }),
+]);
+const subjects = new Map<string, Subject>();
+for (const s of [...(listingSubjects ?? []), ...(wantedSubjects ?? [])] as Subject[]) subjects.set(s.id, s);
+
+const STATUS: Record<string, { label: string; tone: string }> = {
+  new: { label: '受付済み', tone: 'amber' },
+  in_mediation: { label: '仲介中', tone: 'mint' },
+  agreed: { label: '合意済み', tone: 'mint' },
+  matched: { label: 'マッチング済み', tone: 'mint' },
+  declined: { label: '見送り', tone: 'neutral' },
+};
+
+const formatDate = (value: string | null | undefined) =>
+  value
+    ? new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date(value))
+    : '';
+const yen = (value: number | null | undefined) => (value == null ? null : `${value.toLocaleString('ja-JP')}円`);
+
+const rows = (approaches ?? []).map((item) => {
+  const sent = item.from_org_id === profile.org_id;
+  const isInterest = item.kind === 'interest';
+  const subject = subjects.get((isInterest ? item.listing_id : item.wanted_request_id) ?? '');
+  const title =
+    subject?.maker && subject?.model
+      ? `${subject.maker} ${subject.model}`
+      : subject?.category_slug
+        ? categoryName(subject.category_slug)
+        : isInterest
+          ? '売りたいの出品'
+          : '買いたいのリクエスト';
+  const direction = isInterest
+    ? sent
+      ? '売りたいの出品へ関心を送りました'
+      : 'あなたの売りたいに買い手から関心'
+    : sent
+      ? '買いたいのリクエストへ提案を送りました'
+      : 'あなたの買いたいに売り手から提案';
+  const amount = isInterest
+    ? { label: '予算', value: yen(item.budget) }
+    : { label: '提案価格', value: yen(item.price) };
+  return { item, sent, isInterest, subject, title, direction, amount };
+});
+const received = rows.filter((r) => !r.sent);
+const sentRows = rows.filter((r) => r.sent);
+const groups = [
+  { id: 'received', title: '受けた関心・提案', rows: received, empty: 'まだ届いていません。届くとメールでお知らせします。' },
+  { id: 'sent', title: '送った関心・提案', rows: sentRows, empty: 'まだ送っていません。' },
+];
 
 const metadata = { title: 'アプローチ' };
 ---
 
-<AccountLayout metadata={metadata} title="アプローチ" maxWidth="4xl">
-  <ul class="space-y-3">
-    {(approaches ?? []).map((item) => (
-      <li class="cm-list-item">
-        <div class="flex justify-between text-sm">
-          <span class="font-medium text-plum">{item.kind === 'interest' ? '関心（買い手→出品）' : '提案（売り手→買いたい）'}</span>
-          <span class="text-plum-soft">{item.status}</span>
+<AccountLayout
+  metadata={metadata}
+  title="関心・提案"
+  subtitle="買い手からの関心と、売り手からの提案の一覧です。相手の名前は合意まで表示されません。"
+>
+  {
+    rows.length === 0 ? (
+      <div class="acct-empty">
+        <p class="acct-empty-title">関心・提案はまだありません。</p>
+        <p>
+          <span class="nb">在庫や買いたいを見て、</span><span class="nb">気になるものに関心・提案を送れます。</span>
+        </p>
+        <div class="ap-empty-actions">
+          <a href="/cases?view=active&type=listing" class="cm-btn-dark">
+            在庫をさがす
+          </a>
+          <a href="/cases?view=active&type=wanted" class="cm-btn-secondary">
+            買いたいを見る
+          </a>
         </div>
-        {item.message && <p class="mt-2 text-sm text-plum-soft">{item.message}</p>}
-      </li>
-    ))}
-  </ul>
+      </div>
+    ) : (
+      <div class="ap-groups">
+        {groups.map((group) => (
+          <section class="ap-group" aria-labelledby={`ap-${group.id}`}>
+            <header class="ap-group-head">
+              <h2 id={`ap-${group.id}`} class="ap-group-title">
+                {group.title}
+              </h2>
+              <p class="ap-group-count">
+                <span class="num">{group.rows.length}</span>件
+              </p>
+            </header>
+            {group.rows.length === 0 ? (
+              <div class="acct-empty">
+                <p>{group.empty}</p>
+              </div>
+            ) : (
+              <ul class="ap-list">
+                {group.rows.map(({ item, isInterest, subject, title, direction, amount }) => (
+                  <li class="ap-row">
+                    <div class="ap-thumb">
+                      <EquipmentPhoto
+                        category={subject?.category_slug}
+                        model={subject?.model}
+                        size="thumb"
+                        ratio="1 / 1"
+                        plate={false}
+                      />
+                    </div>
+                    <div class="ap-main">
+                      <p class="ap-tags">
+                        <span class={isInterest ? 'cm-tag-sell' : 'cm-tag-buy'}>{isInterest ? '関心' : '提案'}</span>
+                        <span class="ap-direction">{direction}</span>
+                      </p>
+                      <p class="ap-title num">{title}</p>
+                      {item.message && <p class="ap-message">{item.message}</p>}
+                    </div>
+                    <dl class="ap-meta">
+                      <div>
+                        <dt>{amount.label}</dt>
+                        <dd class="num ap-amount">{amount.value ?? '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>日付</dt>
+                        <dd class="num">{formatDate(item.created_at)}</dd>
+                      </div>
+                    </dl>
+                    <p class="ap-status">
+                      <span class="acct-status" data-tone={STATUS[item.status]?.tone ?? 'neutral'}>
+                        {STATUS[item.status]?.label ?? item.status}
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+        <p class="ap-note">
+          <span class="nb">運営が双方の条件を確認して仲介します。</span>
+          <span class="nb">連絡先は双方の合意後に開示します。</span>
+        </p>
+      </div>
+    )
+  }
 </AccountLayout>
+
+<style>
+  .ap-groups {
+    display: grid;
+    gap: 40px;
+  }
+  .ap-group-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .ap-group-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .ap-group-count {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .ap-group-count .num {
+    margin-right: 2px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .ap-list {
+    container-type: inline-size;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .ap-list > li + li {
+    border-top: 1px solid var(--line);
+  }
+  .ap-row {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-areas:
+      'thumb main'
+      'meta meta'
+      'status status';
+    column-gap: 14px;
+    padding: 16px;
+  }
+  .ap-thumb {
+    grid-area: thumb;
+    align-self: start;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+  .ap-thumb :global(.eq-photo) {
+    width: 100%;
+  }
+  .ap-main {
+    grid-area: main;
+    min-width: 0;
+  }
+  .ap-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .ap-direction {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .ap-title {
+    margin-top: 4px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .ap-message {
+    display: -webkit-box;
+    margin-top: 6px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .ap-meta {
+    grid-area: meta;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+  }
+  .ap-meta dt {
+    font-size: 11px;
+    color: var(--ink-mute);
+  }
+  .ap-meta dd {
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .ap-amount {
+    font-weight: 600;
+  }
+  .ap-status {
+    grid-area: status;
+    margin-top: 12px;
+  }
+  .ap-note {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .ap-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .acct-status[data-tone='mint'] {
+    background: var(--mint-bg);
+    color: var(--mint-ink);
+  }
+  .acct-status[data-tone='amber'] {
+    background: var(--amber-bg);
+    color: var(--amber-ink);
+  }
+
+  @container (min-width: 680px) {
+    .ap-row {
+      grid-template-columns: 64px minmax(0, 1fr) 140px 104px 120px;
+      grid-template-areas: 'thumb main meta meta status';
+      column-gap: 16px;
+      align-items: center;
+      padding: 16px 20px;
+    }
+    .ap-thumb {
+      align-self: center;
+    }
+    .ap-meta {
+      display: contents;
+    }
+    .ap-meta > div:first-child {
+      grid-column: 3;
+    }
+    .ap-meta > div:last-child {
+      grid-column: 4;
+    }
+    .ap-meta dd {
+      margin-top: 2px;
+    }
+    .ap-status {
+      margin-top: 0;
+      text-align: right;
+    }
+  }
+</style>

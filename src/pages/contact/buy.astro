@@ -1,6 +1,6 @@
 ---
+import { Icon } from 'astro-icon/components';
 import Layout from '~/layouts/PageLayout.astro';
-import WidgetWrapper from '~/components/ui/WidgetWrapper.astro';
 import BuyForm from '~/components/interactive/BuyForm';
 import Breadcrumb from '~/components/seo/Breadcrumb.astro';
 import { getPermalink, getHomePermalink } from '~/utils/permalinks';
@@ -10,39 +10,179 @@ export const prerender = true;
 const metadata = {
   title: '買いたい機器を登録・相談する',
   description: '中古美容医療機器の購入をご希望の方はこちらのフォームからお問い合わせください。',
+  showConsultBlock: false,
 };
 ---
 
 <Layout metadata={metadata}>
-  <WidgetWrapper animate={false} containerClass="max-w-4xl mx-auto" bg='<div class="absolute inset-0 bg-cream"></div>'>
-    <Breadcrumb
-      class="mb-6"
-      items={[
-        { name: 'トップ', url: getHomePermalink() },
-        { name: 'お問い合わせ', url: getPermalink('contact') },
-        { name: '購入希望' },
-      ]}
-    />
+  <section class="entry-page">
+    <div class="entry-inner">
+      <Breadcrumb
+        items={[
+          { name: 'トップ', url: getHomePermalink() },
+          { name: 'お問い合わせ', url: getPermalink('contact') },
+          { name: '購入希望' },
+        ]}
+      />
 
-    <header class="mb-8">
-      <h1 class="cm-heading text-[26px] md:text-[32px] font-bold mb-2">買いたい機器を登録・相談する</h1>
-      <p class="text-plum-soft text-sm">3ステップ・所要時間 約2分・匿名OK</p>
-    </header>
+      <h1 class="cm-heading entry-title"><span class="nb">買いたい機器を</span><span class="nb">登録・相談する</span></h1>
+      <p class="entry-lead"><span class="nb">3ステップ、約2分で送れます。</span><span class="nb">クリニック名は公開されません。</span></p>
 
-    <div class="grid lg:grid-cols-[1fr_280px] gap-8 items-start">
-      <div class="cm-card p-6">
-        <BuyForm client:load />
-      </div>
-      <aside class="rounded-[14px] bg-blush border border-line p-5 lg:sticky lg:top-24 space-y-4 text-sm">
-        <p class="font-heading font-semibold text-plum">安心してご利用いただけます</p>
-        <ul class="space-y-3 text-plum-soft">
-          <li class="flex gap-2"><span class="text-sage shrink-0">✓</span><span>クリニック名は非公開（匿名）</span></li>
-          <li class="flex gap-2"><span class="text-sage shrink-0">✓</span><span>該当機器を持つ売り手から提案が届く</span></li>
-          <li class="flex gap-2"><span class="text-sage shrink-0">✓</span><span>連絡先は合意後に開示</span></li>
-          <li class="flex gap-2"><span class="text-sage shrink-0">✓</span><span>予算・希望条件だけでもOK</span></li>
+      <div class="entry-grid">
+        <div class="entry-form-card">
+          <BuyForm client:load />
+        </div>
+      <aside class="entry-assure" aria-labelledby="entry-assure-title">
+        <h2 id="entry-assure-title" class="entry-assure-title">安心して相談できます</h2>
+        <ul class="entry-assure-list">
+          <li>
+            <Icon name="tabler:lock" aria-hidden="true" />
+            <div>
+              <p class="entry-assure-head">クリニック名は公開されません</p>
+              <p>相手にも、合意までは匿名のままです。</p>
+            </div>
+          </li>
+          <li>
+            <Icon name="tabler:circle-check" aria-hidden="true" />
+            <div>
+              <p class="entry-assure-head">事業者の確認は法人番号で</p>
+              <p>
+                <span class="nb">会員登録は法人・個人に対応。</span><span class="nb"
+                  >個人はインボイス登録番号で確認します。</span
+                >
+              </p>
+            </div>
+          </li>
+          <li>
+            <Icon name="tabler:circle-check" aria-hidden="true" />
+            <div>
+              <p class="entry-assure-head">連絡先は合意後に開示</p>
+              <p>
+                <span class="nb">条件に双方が合意してから、</span><span class="nb">運営が連絡先を開示します。</span>
+              </p>
+            </div>
+          </li>
+          <li>
+            <Icon name="tabler:circle-check" aria-hidden="true" />
+            <div>
+              <p class="entry-assure-head">予算・希望条件だけでも相談できます</p>
+            </div>
+          </li>
         </ul>
-        <p class="text-xs text-plum-soft border-t border-line pt-4">通常1営業日以内にご連絡します。</p>
+        <p class="entry-assure-foot"><span class="nb">通常1営業日以内に、</span><span class="nb">運営から連絡します。</span></p>
       </aside>
+      </div>
+
     </div>
-  </WidgetWrapper>
+  </section>
 </Layout>
+
+<style>
+  .entry-page {
+    padding: 40px 0 72px;
+    background: var(--porcelain);
+  }
+  .entry-inner {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  .entry-title {
+    margin-top: 20px;
+    font-size: 34px;
+    font-weight: 700;
+  }
+  .entry-lead {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+  .entry-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    gap: 40px;
+    align-items: start;
+    margin-top: 28px;
+  }
+  .entry-form-card {
+    padding: 32px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .entry-assure {
+    position: sticky;
+    top: calc(var(--header-h) + 24px);
+    padding: 24px 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--mist);
+  }
+  .entry-assure-title {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .entry-assure-list {
+    display: grid;
+    gap: 14px;
+    margin-top: 16px;
+  }
+  .entry-assure-list li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .entry-assure-list :global(svg) {
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    color: var(--mint-ink);
+  }
+  .entry-assure-head {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .entry-assure-foot {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-strong);
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  @media (max-width: 1023px) {
+    .entry-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+      max-width: 680px;
+    }
+    .entry-assure {
+      position: static;
+    }
+  }
+  @media (max-width: 639px) {
+    .entry-page {
+      padding: 24px 0 48px;
+    }
+    .entry-inner {
+      padding: 0 16px;
+    }
+    .entry-title {
+      margin-top: 14px;
+      font-size: 26px;
+    }
+    .entry-form-card {
+      padding: 22px 20px;
+      box-shadow: none;
+    }
+    .entry-assure {
+      padding: 20px;
+    }
+  }
+</style>

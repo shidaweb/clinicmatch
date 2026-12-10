@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 
+import { Icon } from 'astro-icon/components';
 import AdminLayout from '~/layouts/AdminLayout.astro';
 import MessageThread from '~/components/MessageThread';
 import { getProfile } from '~/lib/auth';
@@ -32,41 +33,152 @@ const { data: consent } = await admin
 const metadata = { title: '仲介スレッド' };
 ---
 
-<AdminLayout metadata={metadata} title={threadTitle} maxWidth="3xl">
-  <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
-    <a href="/admin/threads" class="cm-link text-sm">← スレッド一覧</a>
+<AdminLayout
+  metadata={metadata}
+  title={threadTitle}
+  maxWidth="3xl"
+  back={{ href: '/admin/threads', label: 'スレッド一覧' }}
+>
+  <a slot="actions" class="cm-btn-secondary cm-btn-sm" href={`/admin/crm/threads/${id}`}>
+    相手・対応履歴・次回予定をCRMで確認
+    <Icon name="tabler:chevron-right" aria-hidden="true" />
+  </a>
+  <div class="thread-facts">
+    <dl class="thread-facts-list">
+      <div>
+        <dt>状態</dt>
+        <dd>
+          <span class="adm-status" data-tone={thread.status === 'closed' ? 'neutral' : 'warn'}>
+            {thread.status === 'closed' ? '終了' : '進行中'}
+          </span>
+        </dd>
+      </div>
+      <div>
+        <dt>連絡先</dt>
+        <dd>
+          {thread.contact_disclosed ? (
+            <span class="adm-status" data-tone="ok">
+              連絡先開示済
+            </span>
+          ) : (
+            <span class="adm-status" data-tone="outline">
+              未開示
+            </span>
+          )}
+        </dd>
+      </div>
+    </dl>
     {
       !thread.contact_disclosed && thread.kind === 'mediation' && (
-        <button id="disclose-btn" class="cm-btn-primary text-sm !px-4 !py-2">
-          合意成立・連絡先開示
-        </button>
+        <div class="thread-facts-action">
+          <button type="button" id="disclose-btn" class="cm-btn-primary cm-btn-sm">
+            合意成立・連絡先開示
+          </button>
+        </div>
       )
     }
   </div>
-
-  <p class="mb-4"><a class="cm-link" href={`/admin/crm/threads/${id}`}>相手・対応履歴・次回予定をCRMで確認</a></p>
   {
     consent && (
-      <div class="cm-card p-4 mb-4">
-        <>
-          <h2>連絡先開示の確認記録</h2>
-          <p>買い手：{consent.buyer_evidence}</p>
-          <p>売り手：{consent.seller_evidence}</p>
-        </>
-      </div>
+      <section class="adm-panel thread-consent" aria-labelledby="thread-consent-heading">
+        <h2 id="thread-consent-heading" class="adm-h2">
+          連絡先開示の確認記録
+        </h2>
+        <dl>
+          <div>
+            <dt>買い手</dt>
+            <dd>{consent.buyer_evidence}</dd>
+          </div>
+          <div>
+            <dt>売り手</dt>
+            <dd>{consent.seller_evidence}</dd>
+          </div>
+        </dl>
+      </section>
     )
   }
-  <MessageThread
-    client:load
-    threadId={id}
-    initialMessages={(messages ?? []) as MessageRow[]}
-    viewerOrgId={profile.org_id}
-    buyerOrgId={thread.buyer_org_id}
-    sellerOrgId={thread.seller_org_id}
-    isAdmin={true}
-    threadClosed={thread.status === 'closed'}
-  />
+  <div class="thread-shell">
+    <MessageThread
+      client:load
+      threadId={id}
+      initialMessages={(messages ?? []) as MessageRow[]}
+      viewerOrgId={profile.org_id}
+      buyerOrgId={thread.buyer_org_id}
+      sellerOrgId={thread.seller_org_id}
+      isAdmin={true}
+      threadClosed={thread.status === 'closed'}
+    />
+  </div>
 </AdminLayout>
+
+<style>
+  .thread-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 24px;
+    margin-bottom: 16px;
+    padding: 10px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .thread-facts-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+  }
+  .thread-facts-list > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+  }
+  .thread-facts dt {
+    font-size: 12px;
+    color: var(--ink-mute);
+  }
+  .thread-facts-action {
+    margin-left: auto;
+  }
+  .thread-consent {
+    margin-bottom: 16px;
+    padding: 16px;
+  }
+  .thread-consent dl {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .thread-consent dl > div {
+    display: grid;
+    grid-template-columns: 4.5em minmax(0, 1fr);
+    gap: 8px;
+    font-size: 14px;
+  }
+  .thread-consent dt {
+    font-size: 12px;
+    line-height: 1.9;
+    color: var(--ink-soft);
+  }
+  .thread-consent dd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* 運営画面には SP の下部バーがないので、入力欄の下部オフセットは 0 */
+  .thread-shell {
+    --mt-composer-bottom: 0px;
+  }
+  @media (max-width: 639px) {
+    .thread-facts-action {
+      width: 100%;
+      margin-left: 0;
+    }
+    .thread-facts-action .cm-btn-primary {
+      width: 100%;
+    }
+  }
+</style>
 
 <script define:vars={{ threadId: id }}>
   document.getElementById('disclose-btn')?.addEventListener('click', async () => {

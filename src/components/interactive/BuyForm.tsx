@@ -2,9 +2,6 @@ import { useRef, useState } from 'react';
 import FormStepProgress from '~/components/interactive/FormStepProgress';
 import { trackGaEvent } from '~/utils/analytics';
 
-const PRIMARY = '#C98B97';
-const REQUIRED = '#B5524E';
-
 const CATEGORY_OPTIONS = [
   { value: 'hair-removal', label: '脱毛' },
   { value: 'pico', label: 'ピコ' },
@@ -60,15 +57,21 @@ const initialData: BuyFormData = {
   phone: '',
 };
 
-const inputBase =
-  'w-full h-11 rounded-[10px] border border-[#EADCD4] bg-white px-4 py-2.5 text-[#46343A] placeholder:text-[#9B848A] focus:outline-none focus:ring-2 focus:ring-offset-0 transition-colors';
-const inputFocus = 'focus:border-[#C98B97] focus:ring-[#C98B97]/30';
-const labelClass = 'block text-sm font-medium text-[#7A5C63] mb-1';
-const errorClass = 'text-sm mt-1';
-const errorStyle = { color: REQUIRED };
-const pillBase = 'rounded-full px-4 py-2 text-sm font-medium border transition-colors';
-const pillActive = 'bg-[#A86A77] text-white border-[#A86A77]';
-const pillIdle = 'bg-white text-[#46343A] border-[#EADCD4] hover:border-[#C98B97]';
+// 見た目は Clinical Spec の部品クラス（tailwind.css の cm-input / cm-label）と Tailwind の色名で組む
+const inputBase = 'cm-input';
+const textareaClass = 'cm-input min-h-[120px] leading-relaxed';
+const labelClass = 'cm-label';
+const hintClass = '-mt-0.5 mb-1.5 text-[13px] text-ink-soft';
+const errorClass = 'mt-1.5 text-[13px] font-bold leading-relaxed text-dangerDeep';
+const stepTitleClass = 'text-lg font-bold leading-snug text-ink';
+const chipBase =
+  'inline-flex min-h-[40px] items-center justify-center rounded-input border px-3.5 text-sm font-bold transition-colors duration-150';
+const chipActive = 'border-ink bg-ink text-white';
+const chipIdle = 'border-line-strong bg-surface text-ink hover:border-ink-soft';
+
+function Required() {
+  return <span className="ml-1.5 text-xs font-bold text-beam-deep">必須</span>;
+}
 
 export default function BuyForm() {
   const [step, setStep] = useState(1);
@@ -154,6 +157,14 @@ export default function BuyForm() {
     }
   };
 
+  const invalid = (key: string) => (errors[key] ? { 'aria-invalid': true, 'aria-describedby': `buy-${key}-error` } : {});
+  const errorText = (key: string) =>
+    errors[key] ? (
+      <p id={`buy-${key}-error`} className={errorClass}>
+        {errors[key]}
+      </p>
+    ) : null;
+
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
       <FormStepProgress step={step} />
@@ -161,15 +172,19 @@ export default function BuyForm() {
       {/* Step 1: 機器について */}
       {step === 1 && (
         <div className="space-y-6">
+          <h2 className={stepTitleClass}>探している機器</h2>
           <div>
-            <p className={labelClass}>検討中のカテゴリ（複数選択可）</p>
-            <div className="flex flex-wrap gap-2 mt-2">
+            <p id="buy-categories-label" className={labelClass}>
+              検討中のカテゴリ（複数選択できます）
+            </p>
+            <div role="group" aria-labelledby="buy-categories-label" className="mt-2 flex flex-wrap gap-2">
               {CATEGORY_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={data.categories.includes(opt.value)}
                   onClick={() => toggleCategory(opt.value)}
-                  className={`${pillBase} ${data.categories.includes(opt.value) ? pillActive : pillIdle}`}
+                  className={`${chipBase} ${data.categories.includes(opt.value) ? chipActive : chipIdle}`}
                 >
                   {opt.label}
                 </button>
@@ -185,31 +200,34 @@ export default function BuyForm() {
               type="text"
               value={data.modelDetail}
               onChange={(e) => update('modelDetail', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
-              placeholder="例: ジェントルマックスプロ"
+              className={inputBase}
+              placeholder="例：ジェントルマックスプロ"
             />
           </div>
           <div>
-            <p className={labelClass}>
-              希望予算レンジ <span style={{ color: REQUIRED }}>*</span>
+            <p id="buy-budgetRange-label" className={labelClass}>
+              希望予算
+              <Required />
             </p>
-            <div className="flex flex-wrap gap-2 mt-2">
+            <div
+              role="group"
+              aria-labelledby="buy-budgetRange-label"
+              aria-describedby={errors.budgetRange ? 'buy-budgetRange-error' : undefined}
+              className="mt-2 flex flex-wrap gap-2"
+            >
               {BUDGET_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={data.budgetRange === opt.value}
                   onClick={() => update('budgetRange', opt.value)}
-                  className={`${pillBase} ${data.budgetRange === opt.value ? pillActive : pillIdle}`}
+                  className={`${chipBase} ${data.budgetRange === opt.value ? chipActive : chipIdle}`}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-            {errors.budgetRange && (
-              <p className={errorClass} style={errorStyle}>
-                {errors.budgetRange}
-              </p>
-            )}
+            {errorText('budgetRange')}
           </div>
         </div>
       )}
@@ -217,15 +235,19 @@ export default function BuyForm() {
       {/* Step 2: 導入について */}
       {step === 2 && (
         <div className="space-y-6">
+          <h2 className={stepTitleClass}>導入の時期</h2>
           <div>
-            <p className={labelClass}>導入予定時期</p>
-            <div className="flex flex-wrap gap-2 mt-2">
+            <p id="buy-timing-label" className={labelClass}>
+              導入予定時期
+            </p>
+            <div role="group" aria-labelledby="buy-timing-label" className="mt-2 flex flex-wrap gap-2">
               {TIMING_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={data.timing === opt.value}
                   onClick={() => update('timing', opt.value)}
-                  className={`${pillBase} ${data.timing === opt.value ? pillActive : pillIdle}`}
+                  className={`${chipBase} ${data.timing === opt.value ? chipActive : chipIdle}`}
                 >
                   {opt.label}
                 </button>
@@ -234,15 +256,15 @@ export default function BuyForm() {
           </div>
           <div>
             <label htmlFor="buy-notes" className={labelClass}>
-              備考・ご要望（任意）
+              備考・希望条件（任意）
             </label>
             <textarea
               id="buy-notes"
               value={data.notes}
               onChange={(e) => update('notes', e.target.value)}
               rows={4}
-              className={`${inputBase} ${inputFocus}`}
-              placeholder="ご要望があればご記入ください"
+              className={textareaClass}
+              placeholder="保守の希望、設置場所、付属品の希望など"
             />
           </div>
         </div>
@@ -252,48 +274,65 @@ export default function BuyForm() {
       {step === 3 && (
         <div className="space-y-5">
           <div>
+            <h2 className={stepTitleClass}>連絡先</h2>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+              <span className="nb">入力した連絡先は公開されません。</span>
+              <span className="nb">運営からの連絡にだけ使います。</span>
+            </p>
+          </div>
+          <div>
             <label htmlFor="buy-name" className={labelClass}>
-              お名前 <span style={{ color: REQUIRED }}>*</span>
+              お名前
+              <Required />
             </label>
             <input
               id="buy-name"
               type="text"
               value={data.name}
               onChange={(e) => update('name', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
+              className={inputBase}
               placeholder="山田 太郎"
+              autoComplete="name"
               required
+              {...invalid('name')}
             />
-            {errors.name && <p className={errorClass}>{errors.name}</p>}
+            {errorText('name')}
           </div>
           <div>
             <label htmlFor="buy-clinic" className={labelClass}>
               クリニック名（任意）
             </label>
-            <p className="text-xs text-[#9B848A] mb-1">匿名でもOKです</p>
+            <p id="buy-clinic-hint" className={hintClass}>
+              空欄のままでも相談できます。
+            </p>
             <input
               id="buy-clinic"
               type="text"
               value={data.clinicName}
               onChange={(e) => update('clinicName', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
+              className={inputBase}
               placeholder="〇〇クリニック"
+              autoComplete="organization"
+              aria-describedby="buy-clinic-hint"
             />
           </div>
           <div>
             <label htmlFor="buy-email" className={labelClass}>
-              メールアドレス <span style={{ color: REQUIRED }}>*</span>
+              メールアドレス
+              <Required />
             </label>
             <input
               id="buy-email"
               type="email"
               value={data.email}
               onChange={(e) => update('email', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
+              className={inputBase}
               placeholder="example@clinic.jp"
+              autoComplete="email"
               required
+              {...invalid('email')}
             />
-            {errors.email && <p className={errorClass}>{errors.email}</p>}
+            {errorText('email')}
           </div>
           <div>
             <label htmlFor="buy-phone" className={labelClass}>
@@ -304,42 +343,36 @@ export default function BuyForm() {
               type="tel"
               value={data.phone}
               onChange={(e) => update('phone', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
+              className={inputBase}
               placeholder="03-1234-5678"
+              autoComplete="tel"
             />
           </div>
-          {errors.submit && <p className={errorClass}>{errors.submit}</p>}
+          {errors.submit && (
+            <p
+              role="alert"
+              className="rounded-input border border-dangerDeep bg-dangerBg px-3.5 py-3 text-sm font-bold leading-relaxed text-dangerDeep"
+            >
+              {errors.submit}
+            </p>
+          )}
         </div>
       )}
 
-      {/* Buttons */}
-      <div className="flex flex-wrap gap-3 pt-4 sticky bottom-0 bg-ivory pb-2 -mx-1 px-1">
+      {/* 次へ／戻る：SP は画面下（下部バーの上）に固定、PC はフォームの末尾 */}
+      <div className="sticky bottom-[calc(64px_+_env(safe-area-inset-bottom))] z-10 -mx-5 flex gap-3 border-t border-line bg-surface px-5 py-3 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:px-0 lg:pb-0 lg:pt-6">
         {step > 1 && (
-          <button
-            type="button"
-            onClick={handleBack}
-            className="px-6 py-2.5 rounded-full border border-[#EADCD4] text-[#46343A] hover:bg-[#FBF5F1] transition-colors"
-          >
+          <button type="button" onClick={handleBack} className="cm-btn-secondary min-w-[96px]">
             戻る
           </button>
         )}
         {step < 3 ? (
-          <button
-            type="button"
-            onClick={handleNext}
-            className="flex-1 min-w-[140px] px-6 py-2.5 rounded-full text-white font-semibold transition-opacity hover:opacity-90"
-            style={{ backgroundColor: PRIMARY }}
-          >
+          <button type="button" onClick={handleNext} className="cm-btn-primary flex-1">
             次へ
           </button>
         ) : (
-          <button
-            type="submit"
-            disabled={sending}
-            className="flex-1 min-w-[140px] px-6 py-2.5 rounded-full text-white font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
-            style={{ backgroundColor: PRIMARY }}
-          >
-            {sending ? '送信中...' : '送信する'}
+          <button type="submit" disabled={sending} className="cm-btn-primary flex-1">
+            {sending ? '送信中…' : '相談を送る'}
           </button>
         )}
       </div>

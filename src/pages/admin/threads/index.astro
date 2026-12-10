@@ -1,7 +1,9 @@
 ---
 export const prerender = false;
 
+import { Icon } from 'astro-icon/components';
 import AdminLayout from '~/layouts/AdminLayout.astro';
+import { formatDate } from '~/lib/crm';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
 
@@ -21,40 +23,112 @@ const metadata = { title: '仲介ワークスペース' };
 <AdminLayout metadata={metadata} title="仲介・メッセージ" maxWidth="5xl">
   {
     loadError && (
-      <p role="alert" class="text-danger">
-        メッセージ一覧を取得できませんでした。時間をおいて再読み込みしてください。
+      <p role="alert" class="adm-notice adm-notice--danger">
+        <Icon name="tabler:alert-circle" aria-hidden="true" />
+        <span>メッセージ一覧を取得できませんでした。時間をおいて再読み込みしてください。</span>
       </p>
     )
   }
   {
     !loadError && !threads?.length && (
-      <div class="border-t border-line py-8">
-        <>
-          <h2 class="font-semibold">やり取りはまだありません</h2>
-          <p class="text-sm text-plum-soft mt-2">
-            投稿へのコメントや、運営が開始した仲介のやり取りをここで確認できます。
-          </p>
-          <a href="/admin/approaches" class="cm-link inline-block mt-4">
-            関心・提案を確認する →
-          </a>
-        </>
+      <div class="adm-empty">
+        <h2 class="adm-empty-title">やり取りはまだありません</h2>
+        <p>投稿へのコメントや、運営が開始した仲介のやり取りをここで確認できます。</p>
+        <a href="/admin/approaches" class="cm-btn-secondary cm-btn-sm">
+          関心・提案を確認する
+        </a>
       </div>
     )
   }
-  <ul class="space-y-3">
-    {
-      (threads ?? []).map((t) => (
-        <li>
-          <a href={`/admin/threads/${t.id}`} class="block cm-list-item hover:shadow-sm transition">
-            <div class="flex justify-between text-sm">
-              <span class="text-plum">
-                {t.kind === 'qa' ? 'Q&A' : '仲介'} — {t.status === 'open' ? '進行中' : '終了'}
-              </span>
-              {t.contact_disclosed && <span class="text-rose">連絡先開示済</span>}
-            </div>
-          </a>
-        </li>
-      ))
-    }
-  </ul>
+  {
+    !!threads?.length && (
+      <section class="adm-section" aria-labelledby="threads-heading">
+        <div class="adm-section-head">
+          <h2 id="threads-heading" class="adm-h2">
+            新しい順 <span class="adm-count">{threads.length}</span>
+          </h2>
+        </div>
+        <div class="adm-table-wrap">
+          <table class="adm-table threads-table">
+            <caption class="sr-only">スレッドの一覧</caption>
+            <thead>
+              <tr>
+                <th scope="col">スレッド</th>
+                <th scope="col">状態</th>
+                <th scope="col">連絡先</th>
+                <th scope="col" class="is-num">
+                  開始
+                </th>
+                <th scope="col" class="threads-col-go">
+                  <span class="sr-only">開く</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {threads.map((t) => (
+                <tr class="is-linked">
+                  <td class="is-main">
+                    <a href={`/admin/threads/${t.id}`} class="adm-title-link adm-row-link">
+                      {t.kind === 'qa' ? 'Q&A' : '仲介'}
+                    </a>
+                    <span class="adm-id threads-id">{t.id.slice(0, 8)}…</span>
+                  </td>
+                  <td data-label="状態">
+                    <span class="adm-status" data-tone={t.status === 'open' ? 'warn' : 'neutral'}>
+                      {t.status === 'open' ? '進行中' : '終了'}
+                    </span>
+                  </td>
+                  <td data-label="連絡先">
+                    {t.contact_disclosed ? (
+                      <span class="adm-status" data-tone="ok">
+                        連絡先開示済
+                      </span>
+                    ) : (
+                      <span class="threads-none">未開示</span>
+                    )}
+                  </td>
+                  <td data-label="開始" class="is-num">
+                    {formatDate(t.created_at)}
+                  </td>
+                  <td class="threads-go is-middle" aria-hidden="true">
+                    <Icon name="tabler:chevron-right" />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )
+  }
 </AdminLayout>
+
+<style>
+  .threads-id {
+    margin-left: 10px;
+  }
+  .threads-none {
+    font-size: 13px;
+    color: var(--ink-mute);
+  }
+  .threads-table td.is-num {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .threads-col-go {
+    width: 48px;
+  }
+  .threads-go {
+    color: var(--ink-mute);
+    text-align: right;
+  }
+  .threads-go :global(svg) {
+    width: 18px;
+    height: 18px;
+  }
+  @media (max-width: 767px) {
+    .threads-go {
+      display: none !important;
+    }
+  }
+</style>

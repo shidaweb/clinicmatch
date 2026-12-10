@@ -1,5 +1,6 @@
 ---
-export const LINE_CONSULT_URL = 'https://lin.ee/vepVhWc';
+import { Icon } from 'astro-icon/components';
+import { LINE_CONSULT_URL } from '~/lib/contact-links';
 
 interface Props {
   class?: string;
@@ -16,20 +17,17 @@ const { class: className = '', compact = false } = Astro.props;
       href={LINE_CONSULT_URL}
       target="_blank"
       rel="noopener noreferrer"
-      class:list={['flex flex-col items-center justify-center gap-1 py-3', className]}
+      class:list={[
+        'flex min-h-[52px] flex-col items-center justify-center gap-[3px] rounded-input text-[11px] font-bold leading-none text-ink-soft',
+        className,
+      ]}
       aria-label="LINEで相談する"
     >
-      <span class="inline-flex items-center justify-center rounded-pill bg-[#06C755] px-2.5 py-1.5 text-[10px] font-semibold text-white leading-none">
-        LINEで相談
-      </span>
+      <Icon name="tabler:brand-line" class="h-[22px] w-[22px] text-[#06C755]" aria-hidden="true" />
+      <span>LINEで相談</span>
     </a>
   ) : (
-    <a
-      href={LINE_CONSULT_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      class:list={['cm-btn-line', className]}
-    >
+    <a href={LINE_CONSULT_URL} target="_blank" rel="noopener noreferrer" class:list={['cm-btn-line', className]}>
       LINEで相談する
     </a>
   )

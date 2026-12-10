@@ -12,17 +12,75 @@ const { title, matches } = Astro.props;
 
 {
   matches.length > 0 && (
-    <section class="mt-10 cm-card p-5">
-      <h2 class="text-lg font-heading font-semibold text-plum mb-1">{title}</h2>
-      <p class="text-sm text-plum-soft mb-4">カテゴリ・予算・エリア等から自動提案（Phase 3）</p>
-      <div class="grid sm:grid-cols-2 gap-3">
-        {matches.map(({ kind, post, reasons }) => (
-          <div>
-            <PostCard post={post} {kind} />
-            <p class="mt-1 text-xs text-plum-soft">{reasons.join(' · ')}</p>
-          </div>
-        ))}
+    <section class="match" aria-labelledby="match-heading">
+      <div class="match-head">
+        <h2 id="match-heading" class="match-title">
+          {title}
+        </h2>
+        <p class="match-lead">
+          <span class="nb">カテゴリ・予算・エリアなどが</span><span class="nb">近いものを表示しています。</span>
+        </p>
       </div>
+      <ul class="match-grid">
+        {matches.map(({ kind, post, reasons }) => (
+          <li class="match-item">
+            <PostCard post={post} {kind} />
+            {reasons.length > 0 && <p class="match-reasons">{reasons.join(' · ')}</p>}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
+
+<style>
+  .match {
+    margin-top: 64px;
+    padding-top: 40px;
+    border-top: 1px solid var(--line);
+  }
+  .match-head {
+    margin-bottom: 20px;
+  }
+  .match-title {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  .match-lead {
+    margin-top: 4px;
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+  .match-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+    gap: 16px;
+  }
+  .match-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .match-item > :global(.post-card) {
+    flex: 1;
+  }
+  .match-reasons {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-mute);
+  }
+  @media (max-width: 767px) {
+    .match {
+      margin-top: 52px;
+      padding-top: 32px;
+    }
+    .match-title {
+      font-size: 20px;
+    }
+    .match-grid {
+      gap: 12px;
+    }
+  }
+</style>

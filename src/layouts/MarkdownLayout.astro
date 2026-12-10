@@ -17,12 +17,147 @@ const metadata: MetaData = {
 ---
 
 <Layout metadata={metadata}>
-  <section class="px-4 py-16 sm:px-6 mx-auto lg:px-8 lg:py-20 max-w-4xl">
-    <h1 class="cm-heading text-[26px] md:text-[32px] font-semibold">{frontmatter.title}</h1>
-    <div
-      class="mx-auto prose prose-lg max-w-4xl dark:prose-invert dark:prose-headings:text-cream prose-md prose-headings:font-heading prose-headings:leading-tighter prose-headings:tracking-tighter prose-headings:font-bold prose-a:text-rose dark:prose-a:text-rose prose-img:rounded-2xl prose-img:shadow-card mt-8"
-    >
-      <slot />
+  <section class="doc-page">
+    <div class="doc-inner">
+      <h1 class="cm-heading doc-title">{frontmatter.title}</h1>
+      <div class="doc-body">
+        <slot />
+      </div>
     </div>
   </section>
 </Layout>
+
+<style>
+  /* 利用規約・プライバシーポリシーの本文組版。読みやすい行長（約40字）と、条ごとの区切りをヘアラインで示す。 */
+  .doc-page {
+    padding: 48px 0 80px;
+    background: var(--porcelain);
+  }
+  .doc-inner {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  .doc-title {
+    font-size: 34px;
+    font-weight: 700;
+  }
+  .doc-body {
+    margin-top: 28px;
+    padding: 40px 48px 48px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    font-size: 15px;
+    line-height: 1.95;
+    color: var(--ink);
+  }
+  .doc-body :global(h2) {
+    margin-top: 44px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.55;
+    color: var(--ink);
+    scroll-margin-top: calc(var(--header-h) + 16px);
+  }
+  .doc-body :global(h2:first-child) {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    font-size: 21px;
+  }
+  .doc-body :global(h3) {
+    margin-top: 28px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  .doc-body :global(p) {
+    margin-top: 14px;
+  }
+  .doc-body :global(h2 + p),
+  .doc-body :global(h3 + p) {
+    margin-top: 12px;
+  }
+  .doc-body :global(ul),
+  .doc-body :global(ol) {
+    margin-top: 12px;
+    padding-left: 1.4em;
+  }
+  .doc-body :global(ul) {
+    list-style: disc;
+  }
+  .doc-body :global(ol) {
+    list-style: decimal;
+  }
+  .doc-body :global(li) {
+    margin-top: 6px;
+    padding-left: 2px;
+  }
+  .doc-body :global(li::marker) {
+    color: var(--ink-mute);
+  }
+  .doc-body :global(strong) {
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .doc-body :global(a) {
+    font-weight: 700;
+    color: var(--beam-deep);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+  }
+  .doc-body :global(table) {
+    display: block;
+    width: 100%;
+    margin-top: 16px;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  .doc-body :global(th),
+  .doc-body :global(td) {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .doc-body :global(th) {
+    background: var(--mist);
+    font-weight: 700;
+  }
+  .doc-body :global(hr) {
+    margin: 32px 0;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 639px) {
+    .doc-page {
+      padding: 28px 0 48px;
+    }
+    .doc-inner {
+      padding: 0 16px;
+    }
+    .doc-title {
+      font-size: 26px;
+    }
+    .doc-body {
+      margin-top: 20px;
+      padding: 24px 20px 28px;
+      font-size: 15px;
+      line-height: 1.9;
+    }
+    .doc-body :global(h2) {
+      margin-top: 36px;
+      padding-top: 24px;
+      font-size: 17px;
+    }
+    .doc-body :global(h2:first-child) {
+      font-size: 18px;
+    }
+  }
+</style>

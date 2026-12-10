@@ -1,4 +1,5 @@
 ---
+import { Icon } from 'astro-icon/components';
 import { SITE } from 'astrowind:config';
 
 export interface BreadcrumbItem {
@@ -26,18 +27,16 @@ const jsonLd = {
 };
 ---
 
-<nav class:list={['text-xs text-muted', className]} aria-label="パンくず">
-  <ol class="flex flex-wrap items-center gap-1">
+<nav class:list={['cm-breadcrumb', className]} aria-label="パンくず">
+  <ol>
     {
       items.map((item, index) => (
-        <li class="flex items-center gap-1">
-          {index > 0 && <span class="text-muted px-0.5" aria-hidden="true">›</span>}
+        <li>
+          {index > 0 && <Icon name="tabler:chevron-right" class="cm-breadcrumb-sep" aria-hidden="true" />}
           {item.url ? (
-            <a href={item.url} class="hover:text-rose transition-colors">
-              {item.name}
-            </a>
+            <a href={item.url}>{item.name}</a>
           ) : (
-            <span class="text-plum font-medium" aria-current="page">
+            <span class="cm-breadcrumb-current" aria-current="page">
               {item.name}
             </span>
           )}
@@ -47,3 +46,43 @@ const jsonLd = {
   </ol>
 </nav>
 <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
+<style>
+  .cm-breadcrumb {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .cm-breadcrumb ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 4px;
+  }
+  .cm-breadcrumb li {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .cm-breadcrumb a {
+    color: var(--ink-soft);
+    text-underline-offset: 3px;
+    transition: color var(--dur-fast) ease;
+  }
+  .cm-breadcrumb a:hover {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+  .cm-breadcrumb :global(.cm-breadcrumb-sep) {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    color: var(--ink-mute);
+  }
+  .cm-breadcrumb-current {
+    color: var(--ink);
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+</style>

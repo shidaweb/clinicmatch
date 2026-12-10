@@ -88,27 +88,6 @@ const promises = [
             <p class="home-search-description">メーカー・機種名やエリアで絞り込めます。</p>
             <input type="hidden" name="view" value="active" />
             <input type="hidden" name="type" value="listing" />
-            <input type="hidden" name="listingKind" id="hero-listing-kind" value="" />
-            <div class="home-search-kinds" role="group" aria-label="検索する出品種別">
-              <button
-                type="button"
-                data-hero-kind=""
-                class="hero-kind-btn rounded-pill px-4 py-1.5 text-xs font-medium bg-rose text-white"
-                aria-pressed="true">すべて</button
-              >
-              <button
-                type="button"
-                data-hero-kind="device"
-                class="hero-kind-btn rounded-pill px-4 py-1.5 text-xs font-medium text-plum-soft"
-                aria-pressed="false">機器本体</button
-              >
-              <button
-                type="button"
-                data-hero-kind="consumable"
-                class="hero-kind-btn rounded-pill px-4 py-1.5 text-xs font-medium text-plum-soft"
-                aria-pressed="false">消耗品</button
-              >
-            </div>
             <div class="home-search-fields">
               <label class="home-search-query"
                 ><span>メーカー・機種名</span><input
@@ -461,28 +440,4 @@ const promises = [
     }
   }
 </style>
-<script>
-  function initHeroKindToggle() {
-    const kindInput = document.getElementById('hero-listing-kind') as HTMLInputElement | null;
-    const buttons = Array.from(document.querySelectorAll('.hero-kind-btn')) as HTMLButtonElement[];
-    if (!buttons.length) return;
 
-    const updateKind = (kind: string) => {
-      if (kindInput) kindInput.value = kind;
-      buttons.forEach((button) => {
-        const selected = button.dataset.heroKind === kind;
-        button.classList.toggle('bg-rose', selected);
-        button.classList.toggle('text-white', selected);
-        button.classList.toggle('text-plum-soft', !selected);
-        button.setAttribute('aria-pressed', selected ? 'true' : 'false');
-      });
-    };
-
-    buttons.forEach((button) => {
-      button.addEventListener('click', () => updateKind(button.dataset.heroKind ?? ''));
-    });
-  }
-
-  initHeroKindToggle();
-  document.addEventListener('astro:page-load', initHeroKindToggle);
-</script>

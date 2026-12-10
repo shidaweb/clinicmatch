@@ -1,109 +1,204 @@
-<section class="membership-section border-y border-line bg-ivory">
-  <div class="max-w-content mx-auto px-4 sm:px-6">
-    <header class="membership-heading">
-      <h2 class="cm-heading text-xl md:text-2xl font-semibold">売却・購入の希望を登録する</h2><p>
-        投稿内容は運営が確認してから公開します。組織名や連絡先は公開されません。
-      </p>
-    </header>
-    <div class="membership-options">
-      <article>
-        <h3>機器を売りたい</h3><p>
-          メーカー・機種名、状態、希望価格を登録します。公開後に関心が寄せられた際は、メールでお知らせします。
-        </p><a href="/auth/register?trade_side=sell" class="cm-btn-primary">売りたい機器を登録する</a><a
-          href="/cases?view=active&type=wanted"
-          class="membership-secondary">買い手の希望を見る →</a
-        >
-      </article>
-      <article>
-        <h3>機器を買いたい</h3><p>
-          探している機種、予算、導入時期を登録します。公開後に売り手から提案が届いた際は、メールでお知らせします。
-        </p><a href="/auth/register?trade_side=buy" class="cm-btn-secondary">購入希望を登録する</a><a
-          href="/cases?view=active"
-          class="membership-secondary">販売中の機器を見る →</a
-        >
-      </article>
-    </div>
-    <div class="membership-consult">
-      <p>登録前の相談も受け付けています。</p><div>
-        <a href="/contact">フォームで相談する →</a><a
-          href="https://lin.ee/vepVhWc"
-          target="_blank"
-          rel="noopener noreferrer">LINEで相談する ↗</a
-        >
+---
+import { Icon } from 'astro-icon/components';
+import { LINE_CONSULT_URL } from '~/lib/contact-links';
+---
+
+<section class="membership" aria-labelledby="membership-heading">
+  <div class="membership-inner">
+    <header class="cm-section-head">
+      <div>
+        <h2 id="membership-heading" class="cm-section-title">売りたい・買いたいを登録する</h2>
+        <p class="cm-section-lead">
+          <span class="nb">投稿は運営が確認してから公開します。</span><span class="nb"
+            >クリニック名や連絡先は公開されません。</span
+          >
+        </p>
       </div>
+    </header>
+
+    <div class="membership-options">
+      <article class="membership-card is-sell">
+        <figure class="membership-photo">
+          <img
+            src="/images/stock/clinic-team-800.webp"
+            srcset="/images/stock/clinic-team-800.webp 800w, /images/stock/clinic-team-1600.webp 1600w"
+            sizes="(min-width: 900px) 540px, 100vw"
+            width="800"
+            height="451"
+            alt="クリニックの医師とスタッフ"
+            loading="lazy"
+            decoding="async"
+            onerror="this.closest('figure').classList.add('is-empty');this.remove();"
+          />
+        </figure>
+        <div class="membership-body">
+          <h3>機器を売りたい</h3>
+          <p>
+            <span class="nb">機種名・状態・希望価格を登録します。</span><span class="nb"
+              >関心が寄せられたらメールで知らせます。</span
+            >
+          </p>
+          <div class="membership-actions">
+            <a href="/auth/register?trade_side=sell" class="cm-btn-primary">売りたい機器を登録する</a>
+            <a href="/cases?view=active&type=wanted" class="cm-link">買い手の希望を見る</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="membership-card is-buy">
+        <figure class="membership-photo">
+          <img
+            src="/images/stock/young-doctors-800.webp"
+            srcset="/images/stock/young-doctors-800.webp 800w, /images/stock/young-doctors-1600.webp 1600w"
+            sizes="(min-width: 900px) 540px, 100vw"
+            width="800"
+            height="533"
+            alt="白衣を着た若い医師2人"
+            loading="lazy"
+            decoding="async"
+            onerror="this.closest('figure').classList.add('is-empty');this.remove();"
+          />
+        </figure>
+        <div class="membership-body">
+          <h3>機器を買いたい</h3>
+          <p>
+            <span class="nb">希望の機種・予算・導入時期を登録します。</span><span class="nb"
+              >提案が届いたらメールで知らせます。</span
+            >
+          </p>
+          <div class="membership-actions">
+            <a href="/auth/register?trade_side=buy" class="cm-btn-dark">購入希望を登録する</a>
+            <a href="/cases?view=active&type=listing" class="cm-link">販売中の機器を見る</a>
+          </div>
+        </div>
+      </article>
     </div>
+
+    <p class="membership-consult">
+      <span>登録の前に相談したい場合は</span>
+      <a href="/contact">フォームで相談</a>
+      <span aria-hidden="true">／</span>
+      <a href={LINE_CONSULT_URL} target="_blank" rel="noopener noreferrer">
+        <Icon name="tabler:brand-line" aria-hidden="true" />LINEで相談
+      </a>
+    </p>
   </div>
 </section>
+
 <style>
-  .membership-section {
-    padding: 56px 0;
+  .membership {
+    padding: 72px 0;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
   }
-  .membership-heading p {
-    margin-top: 12px;
-    line-height: 1.8;
-    color: var(--plum-soft);
-    font-size: 15px;
+  .membership-inner {
+    max-width: var(--max-content);
+    margin: 0 auto;
+    padding: 0 24px;
   }
   .membership-options {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    margin-top: 32px;
-    gap: 40px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
   }
-  .membership-options article + article {
-    border-left: 1px solid var(--line);
-    padding-left: 40px;
+  .membership-card {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--porcelain);
   }
-  .membership-options h3 {
-    font-size: 18px;
+  .membership-photo {
+    position: relative;
+    margin: 0;
+    aspect-ratio: 16 / 7;
+    overflow: hidden;
+    background: var(--mist);
+  }
+  .membership-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .is-sell .membership-photo img {
+    object-position: 60% 22%;
+  }
+  .is-buy .membership-photo img {
+    object-position: 50% 24%;
+  }
+  .membership-photo.is-empty {
+    background-image:
+      linear-gradient(rgb(15 42 48 / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(15 42 48 / 0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .membership-body {
+    display: flex;
+    flex-direction: column;
+    padding: 24px 28px 28px;
+  }
+  .membership-body h3 {
+    font-size: 20px;
     font-weight: 700;
   }
-  .membership-options p {
-    margin: 14px 0 24px;
-    line-height: 1.9;
-    color: var(--plum-soft);
+  .membership-body p {
+    margin-top: 10px;
     font-size: 15px;
-    max-width: 36ch;
+    line-height: 1.9;
+    color: var(--ink-soft);
   }
-  .membership-secondary {
-    display: block;
-    margin-top: 14px;
-    font-size: 14px;
-    color: var(--rose-deep);
-    padding: 6px 0;
+  .membership-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+    margin-top: auto;
+    padding-top: 22px;
   }
   .membership-consult {
     display: flex;
-    justify-content: space-between;
-    gap: 20px;
-    margin-top: 32px;
-    padding-top: 24px;
-    border-top: 1px solid var(--line);
-    font-size: 14px;
-  }
-  .membership-consult div {
-    display: flex;
     flex-wrap: wrap;
-    gap: 12px 24px;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 24px;
+    font-size: 14px;
+    color: var(--ink-soft);
   }
   .membership-consult a {
-    color: var(--rose-deep);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 700;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--line-strong);
   }
-  @media (max-width: 639px) {
-    .membership-section {
-      padding: 40px 0;
+  .membership-consult a:hover {
+    text-decoration-color: var(--ink);
+  }
+  .membership-consult :global(svg) {
+    width: 18px;
+    height: 18px;
+    color: #06c755;
+  }
+  @media (max-width: 899px) {
+    .membership {
+      padding: 52px 0;
+    }
+    .membership-inner {
+      padding: 0 16px;
     }
     .membership-options {
       grid-template-columns: 1fr;
-      gap: 28px;
     }
-    .membership-options article + article {
-      border-left: 0;
-      border-top: 1px solid var(--line);
-      padding: 28px 0 0;
+    .membership-body {
+      padding: 20px 18px 22px;
     }
-    .membership-consult {
-      flex-direction: column;
+    .membership-actions > .cm-btn-primary,
+    .membership-actions > .cm-btn-dark {
+      width: 100%;
     }
   }
 </style>

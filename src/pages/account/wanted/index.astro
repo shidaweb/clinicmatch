@@ -1,11 +1,13 @@
 ---
 export const prerender = false;
 
+import { Icon } from 'astro-icon/components';
 import AccountLayout from '~/layouts/AccountLayout.astro';
+import EquipmentPhoto from '~/components/EquipmentPhoto.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseServerClient } from '~/lib/supabase/server';
 import { categoryName } from '~/lib/categories';
-import { POST_STATUS_LABELS } from '~/lib/marketplace';
+import { POST_STATUS_LABELS, formatPriceYen } from '~/lib/marketplace';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile) return Astro.redirect('/auth/login');
@@ -14,7 +16,7 @@ const supabase = createSupabaseServerClient(Astro.cookies, Astro.locals as never
 const showArchived = Astro.url.searchParams.get('archived') === '1';
 let postsQuery = supabase
   .from('wanted_requests')
-  .select('id, category_slug, maker, model, status, created_at')
+  .select('id, category_slug, maker, model, status, created_at, budget, area_prefecture, area_city, listing_kind_pref')
   .eq('buyer_org_id', profile.org_id)
   .filter('archived_at', showArchived ? 'not.is' : 'is', 'null')
   .order('created_at', { ascending: false });
@@ -28,6 +30,31 @@ const { data: reviews } = await supabase
   .eq('decision', 'rejected')
   .order('created_at', { ascending: false });
 
+// 届いた提案（売り手→買いたい）の件数。表示用の集計のみ。
+const offerCounts = new Map<string, number>();
+const wantedIds = (wanted ?? []).map((item) => item.id);
+if (wantedIds.length) {
+  const { data: offers } = await supabase
+    .from('approaches')
+    .select('wanted_request_id')
+    .eq('kind', 'offer')
+    .in('wanted_request_id', wantedIds);
+  for (const offer of offers ?? []) {
+    if (!offer.wanted_request_id) continue;
+    offerCounts.set(offer.wanted_request_id, (offerCounts.get(offer.wanted_request_id) ?? 0) + 1);
+  }
+}
+
+const formatDate = (value: string | null | undefined) =>
+  value
+    ? new Intl.DateTimeFormat('ja-JP', {
+        timeZone: 'Asia/Tokyo',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      }).format(new Date(value))
+    : '';
+
 const metadata = { title: '買いたい一覧' };
 const draftSaved = Astro.url.searchParams.has('draft');
 ---
@@ -35,86 +62,205 @@ const draftSaved = Astro.url.searchParams.has('draft');
 <AccountLayout
   metadata={metadata}
   title="買いたい一覧"
-  maxWidth="4xl"
-  subtitle="下書きを保存した後、審査に提出してください。運営が内容を確認して公開します。"
+  subtitle="審査に提出すると、運営が確認して公開します。"
 >
+  <a href="/account/wanted/new" slot="actions" class="cm-btn-primary">買いたいを登録する</a>
+
   {
     draftSaved && (
-      <p class="mb-4 rounded-xl border border-sage/30 bg-sage/10 px-4 py-3 text-sm text-plum">
-        下書きを保存しました。内容を確認のうえ、審査に提出できます。
+      <p class="acct-notice acct-notice--ok">
+        <Icon name="tabler:circle-check" aria-hidden="true" />
+        <span>下書きを保存しました。内容を確認のうえ、審査に提出できます。</span>
       </p>
     )
   }
-  <a href="/account/wanted/new" slot="actions" class="cm-btn-primary text-sm !px-4 !py-2">+ 新規登録</a>
-  <p id="wanted-delete-status" class="mb-3 hidden text-sm"></p>
-  <a class="cm-link block mb-4" href={showArchived ? '/account/wanted' : '/account/wanted?archived=1'}
-    >{showArchived ? '通常の一覧へ' : '保管した投稿を見る'}</a
-  >
+
+  <div class="wrows-bar">
+    <nav class="wrows-tabs cm-market-tabs" aria-label="表示する投稿">
+      <a
+        href="/account/wanted"
+        class={showArchived ? 'cm-segment' : 'cm-segment-active'}
+        aria-current={showArchived ? undefined : 'page'}>一覧</a
+      >
+      <a
+        href="/account/wanted?archived=1"
+        class={showArchived ? 'cm-segment-active' : 'cm-segment'}
+        aria-current={showArchived ? 'page' : undefined}>保管した投稿</a
+      >
+    </nav>
+    {
+      !loadError && !!wanted?.length && (
+        <p class="wrows-count">
+          <span class="num">{wanted.length}</span>件
+        </p>
+      )
+    }
+  </div>
+
+  <p id="wanted-delete-status" class="wrows-status hidden" role="status"></p>
+
   {
     loadError && (
-      <p role="alert" class="py-6 text-danger">
-        情報を取得できませんでした。時間をおいて再読み込みしてください。
+      <p role="alert" class="acct-notice acct-notice--danger">
+        <Icon name="tabler:alert-circle" aria-hidden="true" />
+        <span>情報を取得できませんでした。時間をおいて再読み込みしてください。</span>
       </p>
     )
   }
   {
     !loadError && !wanted?.length && (
-      <p class="border-t border-line py-8 text-plum-soft">
-        {showArchived
-          ? '保管した投稿はありません。'
-          : 'まだ投稿はありません。上の新規登録ボタンから入力を始められます。'}
-      </p>
+      <div class="acct-empty">
+        {showArchived ? (
+          <>
+            <p class="acct-empty-title">保管した投稿はありません。</p>
+            <p>一覧から保管した投稿はここに表示され、いつでも一覧に戻せます。</p>
+          </>
+        ) : (
+          <>
+            <p class="acct-empty-title">まだ買いたいの登録はありません。</p>
+            <p>
+              <span class="nb">探している機種と予算を登録すると、</span>
+              <span class="nb">該当する機器を持つ売り手から提案が届きます。</span>
+            </p>
+            <a href="/account/wanted/new" class="cm-btn-primary">
+              買いたいを登録する
+            </a>
+          </>
+        )}
+      </div>
     )
   }
-  <ul class="space-y-3">
-    {
-      (wanted ?? []).map((item) => (
-        <li class="cm-list-item flex justify-between items-center gap-3" data-wanted-id={item.id}>
-          <span class="text-plum">
-            {item.maker && item.model ? `${item.maker} ${item.model}` : categoryName(item.category_slug)}
-          </span>
-          {item.status === 'rejected' && (
-            <p class="text-sm text-danger">
-              差し戻し理由：{reviews?.find((r) => r.wanted_id === item.id)?.reason || '運営へご確認ください'}
-            </p>
-          )}
-          <div class="flex items-center gap-3">
-            {showArchived && (
-              <button type="button" class="cm-link" data-restore-id={item.id}>
-                一覧に戻す
-              </button>
-            )}
-            <span class="text-sm text-plum-soft">{POST_STATUS_LABELS[item.status] ?? item.status}</span>
-            {!showArchived && item.status === 'published' && (
-              <>
-                <a href={`/cases/${item.id}?type=wanted`} class="cm-link">
-                  公開ページ
-                </a>
-                <button type="button" class="cm-link text-danger" data-remove-wanted={item.id}>
-                  削除
-                </button>
-              </>
-            )}
-            {!showArchived && item.status === 'pending_review' && (
-              <a href={`/account/wanted/${item.id}/edit`} class="cm-link">
-                編集
-              </a>
-            )}
-            {!showArchived && ['draft', 'rejected'].includes(item.status) && (
-              <>
-                <a href={`/account/wanted/${item.id}/edit`} class="cm-link">
-                  編集
-                </a>
-                <button type="button" class="cm-link text-danger" data-delete-wanted={item.id}>
-                  保管
-                </button>
-              </>
-            )}
-          </div>
-        </li>
-      ))
-    }
-  </ul>
+
+  {
+    !loadError && !!wanted?.length && (
+      <div class="wrows">
+        <div class="wrows-head" aria-hidden="true">
+          <span />
+          <span>希望機種</span>
+          <span>状態</span>
+          <span>予算</span>
+          <span>希望エリア</span>
+          <span>提案</span>
+          <span />
+        </div>
+        <ul class="wrows-list">
+          {wanted.map((item) => {
+            const kind = item.listing_kind_pref && item.listing_kind_pref !== 'device' ? 'consumable' : 'device';
+            const title = item.maker && item.model ? item.model : categoryName(item.category_slug);
+            const sub = [
+              item.maker && item.model ? item.maker : null,
+              kind === 'device' ? categoryName(item.category_slug) : '消耗品',
+            ]
+              .filter(Boolean)
+              .join('／');
+            const areaParts = item.area_prefecture ? [item.area_prefecture, item.area_city].filter(Boolean) : ['エリア指定なし'];
+            const offers = offerCounts.get(item.id) ?? 0;
+            const reason =
+              item.status === 'rejected'
+                ? reviews?.find((r) => r.wanted_id === item.id)?.reason || '運営へご確認ください'
+                : null;
+            return (
+              <li class="wrow" data-wanted-id={item.id}>
+                <div class="wrow-thumb">
+                  <EquipmentPhoto
+                    category={item.category_slug}
+                    kind={kind}
+                    model={item.model}
+                    size="thumb"
+                    ratio="1 / 1"
+                    plate={false}
+                    status="購入希望"
+                  />
+                </div>
+                <div class="wrow-main">
+                  <p class="wrow-model num">{title}</p>
+                  <p class="wrow-sub">
+                    {sub}
+                    <span class="wrow-date">
+                      ／登録日 <span class="num">{formatDate(item.created_at)}</span>
+                    </span>
+                  </p>
+                </div>
+                <div class="wrow-meta">
+                  <span class="wrow-status">
+                    <span class="acct-status" data-status={item.status}>
+                      {POST_STATUS_LABELS[item.status] ?? item.status}
+                    </span>
+                  </span>
+                  <p class="wrow-budget">
+                    <span class="wrow-label">予算</span>
+                    {item.budget == null ? (
+                      <span class="wrow-budget-ask">応相談</span>
+                    ) : (
+                      <span class="num">{formatPriceYen(item.budget)}</span>
+                    )}
+                  </p>
+                  <p class="wrow-area">
+                    <span class="wrow-label">希望エリア</span>
+                    <span>
+                      {areaParts.map((part) => (
+                        <span class="nb">{part}</span>
+                      ))}
+                    </span>
+                  </p>
+                  <p class="wrow-offers">
+                    <span class="wrow-label">提案</span>
+                    {offers > 0 ? (
+                      <a href="/account/approaches" class="wrow-offers-link">
+                        <span class="num">{offers}</span>件
+                      </a>
+                    ) : (
+                      <span class="wrow-offers-none">
+                        <span class="num">0</span>件
+                      </span>
+                    )}
+                  </p>
+                </div>
+                {reason && (
+                  <p class="wrow-reason">
+                    <Icon name="tabler:alert-circle" aria-hidden="true" />
+                    <span>差し戻し理由：{reason}</span>
+                  </p>
+                )}
+                <div class="wrow-ops">
+                  {showArchived && (
+                    <button type="button" class="cm-btn-secondary cm-btn-sm" data-restore-id={item.id}>
+                      一覧に戻す
+                    </button>
+                  )}
+                  {!showArchived && item.status === 'published' && (
+                    <>
+                      <a href={`/cases/${item.id}?type=wanted`} class="cm-btn-secondary cm-btn-sm">
+                        公開ページ
+                      </a>
+                      <button type="button" class="wrow-op is-danger" data-remove-wanted={item.id}>
+                        削除
+                      </button>
+                    </>
+                  )}
+                  {!showArchived && item.status === 'pending_review' && (
+                    <a href={`/account/wanted/${item.id}/edit`} class="cm-btn-secondary cm-btn-sm">
+                      編集
+                    </a>
+                  )}
+                  {!showArchived && ['draft', 'rejected'].includes(item.status) && (
+                    <>
+                      <a href={`/account/wanted/${item.id}/edit`} class="cm-btn-secondary cm-btn-sm">
+                        編集
+                      </a>
+                      <button type="button" class="wrow-op" data-delete-wanted={item.id}>
+                        保管
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    )
+  }
 </AccountLayout>
 
 <script>
@@ -202,3 +348,264 @@ const draftSaved = Astro.url.searchParams.has('draft');
     show('削除しました');
   });
 </script>
+
+<style>
+  .wrows-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .wrows-tabs {
+    display: flex;
+  }
+  .wrows-count {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .wrows-count .num {
+    margin-right: 2px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  /* JS が hidden と文字色を付け外しする。display は指定しない */
+  .wrows-status {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 14px;
+  }
+
+  /* ---- 行リスト：幅に応じて表／カードを切り替える（コンテナクエリ） ---- */
+  .wrows {
+    container-type: inline-size;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .wrows-head {
+    display: none;
+  }
+  .wrow {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-areas:
+      'thumb main'
+      'meta meta'
+      'reason reason'
+      'ops ops';
+    gap: 10px 14px;
+    padding: 16px;
+  }
+  .wrow + .wrow {
+    border-top: 1px solid var(--line);
+  }
+  .wrow-thumb {
+    grid-area: thumb;
+    align-self: start;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+  }
+  .wrow-thumb :global(.eq-photo) {
+    width: 100%;
+  }
+  .wrow-main {
+    grid-area: main;
+    min-width: 0;
+  }
+  .wrow-model {
+    font-size: 16px;
+    font-weight: 700;
+    font-stretch: 94%;
+    line-height: 1.4;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .wrow-sub {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .wrow-date {
+    color: var(--ink-mute);
+  }
+  .wrow-reason {
+    grid-area: reason;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--color-danger-bg);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--color-danger);
+  }
+  .wrow-reason :global(svg) {
+    width: 16px;
+    height: 16px;
+    margin-top: 3px;
+    flex-shrink: 0;
+  }
+  /* SP：状態・予算・エリア・提案を 2 列の小さな表に */
+  .wrow-meta {
+    grid-area: meta;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--porcelain);
+  }
+  .wrow-status {
+    grid-column: 1 / -1;
+  }
+  .wrow-meta > p {
+    display: grid;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  /* SP では「予算｜提案」を横に並べ、エリアを全幅で最後に置く（PC の列順は DOM 順） */
+  .wrow-area {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+  .wrow-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-mute);
+  }
+  .wrow-budget .num {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--price);
+  }
+  .wrow-budget-ask {
+    color: var(--ink-soft);
+  }
+  .wrow-offers .num {
+    margin-right: 1px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .wrow-offers-link {
+    font-weight: 700;
+    color: var(--beam-deep);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .wrow-offers-none {
+    color: var(--ink-mute);
+  }
+  .wrow-ops {
+    grid-area: ops;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+  }
+  .wrow-op {
+    display: inline-flex;
+    align-items: center;
+    min-height: 38px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    transition:
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease;
+  }
+  .wrow-op:hover {
+    background: var(--mist);
+    color: var(--ink);
+  }
+  .wrow-op.is-danger {
+    color: var(--color-danger);
+  }
+  .wrow-op.is-danger:hover {
+    background: var(--color-danger-bg);
+  }
+  .wrow-ops :is(a, button)[disabled] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* 幅が十分なとき：表のように列を揃える */
+  @container (min-width: 860px) {
+    .wrows-head,
+    .wrow {
+      grid-template-columns: 64px minmax(0, 1fr) 92px 128px 120px 56px 168px;
+      grid-template-areas: none;
+      column-gap: 14px;
+    }
+    .wrows-head {
+      display: grid;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--line);
+      background: var(--porcelain);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+    .wrow {
+      align-items: center;
+      padding: 14px 20px;
+    }
+    .wrow-thumb,
+    .wrow-main,
+    .wrow-ops {
+      grid-area: auto;
+    }
+    .wrow-thumb {
+      align-self: center;
+    }
+    .wrow-meta {
+      display: contents;
+    }
+    .wrow-status,
+    .wrow-area {
+      grid-column: auto;
+      order: 0;
+    }
+    .wrow-reason {
+      grid-area: auto;
+      grid-row: 2;
+      grid-column: 2 / -1;
+      margin-top: -4px;
+    }
+    .wrow-meta > p {
+      display: block;
+    }
+    .wrow-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+    .wrow-area {
+      font-size: 13px;
+      color: var(--ink-soft);
+    }
+    /* 差し戻し理由の行が増えても、操作は 1 行目の右端に置く */
+    .wrow-ops {
+      grid-row: 1;
+      grid-column: -2;
+      justify-content: flex-end;
+    }
+  }
+</style>

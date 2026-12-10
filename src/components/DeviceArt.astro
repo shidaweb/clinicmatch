@@ -1,0 +1,73 @@
+---
+/**
+ * 画像がない（または読み込めない）ときの代替パネル。
+ * 写真風のダミーは出さず、「カテゴリの型のシルエット＋銘板（メーカー・機種・年式）＋波長の読み」で
+ * その出品が何かを一目で伝える。出品個体の写真ではないことを明示する。
+ *
+ * 使い方：
+ *   <DeviceArt category="pico-laser" maker="Candela" model="PicoWay" year={2021} />
+ *   size="thumb" は行リストの小サムネ（文字なし）。
+ */
+import { categoryVisual } from '~/lib/category-visuals';
+import { DEVICE_GLYPHS } from '~/lib/device-glyphs';
+import { categoryName } from '~/lib/categories';
+
+interface Props {
+  category?: string | null;
+  kind?: string | null;
+  maker?: string | null;
+  model?: string | null;
+  year?: number | string | null;
+  size?: 'card' | 'thumb' | 'hero';
+  /** 銘板（メーカー・機種・年式）を出すか。カードのように本文で機種名を出す場所では false */
+  plate?: boolean;
+  /** 左上の表示。既定は「写真未登録」 */
+  status?: string;
+  class?: string;
+}
+
+const {
+  category,
+  kind = 'device',
+  maker,
+  model,
+  year,
+  size = 'card',
+  plate = true,
+  status = '写真未登録',
+  class: className = '',
+} = Astro.props;
+
+const visual = categoryVisual(category, kind ?? 'device');
+const glyph = DEVICE_GLYPHS[visual.glyph];
+const label = kind && kind !== 'device' ? '消耗品' : category ? categoryName(category) : 'その他';
+const ariaLabel = [label, maker, model, year ? `${year}年` : null].filter(Boolean).join(' ') + `（${status}）`;
+---
+
+<div
+  class:list={['device-art', `device-art--${size}`, `device-art--${visual.family}`, { 'device-art--noplate': !plate }, className]}
+  role="img"
+  aria-label={ariaLabel}
+>
+  <svg class="device-art-glyph" viewBox="0 0 160 160" aria-hidden="true" focusable="false" set:html={glyph} />
+  {
+    size !== 'thumb' && (
+      <>
+        <div class="device-art-top">
+          <span class="device-art-status">{status}</span>
+          <span class="device-art-readout num">{visual.readout}</span>
+        </div>
+        {plate ? (
+          <div class="device-art-plate">
+            {maker && <span class="device-art-maker">{maker}</span>}
+            <span class="device-art-model num">{model || label}</span>
+            {year && <span class="device-art-year num">{year}年製</span>}
+          </div>
+        ) : (
+          <span class="device-art-cat">{label}</span>
+        )}
+      </>
+    )
+  }
+</div>
+

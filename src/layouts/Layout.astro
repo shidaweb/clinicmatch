@@ -1,6 +1,7 @@
 ---
 import '~/assets/styles/tailwind.css';
 import '~/styles/tokens.css';
+import '~/styles/media.css';
 
 import { I18N } from 'astrowind:config';
 
@@ -28,16 +29,17 @@ const { language, textDirection } = I18N;
 ---
 
 <!doctype html>
-<html lang={language} dir={textDirection} class="2xl:text-[20px]">
+<html lang={language} dir={textDirection}>
   <head>
     <CommonMeta />
     <Favicons />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@87.5..112.5,400..800&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap"
       rel="stylesheet"
     />
+    <meta name="theme-color" content="#f3f5f4" />
     <CustomStyles />
     <ApplyColorMode />
     <Metadata {...metadata} />
@@ -49,7 +51,7 @@ const { language, textDirection } = I18N;
     <ClientRouter fallback="swap" />
   </head>
 
-  <body class="antialiased text-default bg-page tracking-tight">
+  <body class="antialiased text-default bg-page">
     <slot name="header" />
     <slot />
     <slot name="footer" />

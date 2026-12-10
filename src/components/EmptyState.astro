@@ -16,15 +16,57 @@ const {
 } = Astro.props;
 ---
 
-<div class="rounded-card border border-dashed border-line bg-cream px-6 py-12 text-center">
-  <Icon name="tabler:search-off" class="w-10 h-10 text-muted mx-auto mb-4" aria-hidden="true" />
-  <h3 class="font-heading text-lg font-semibold text-plum">{title}</h3>
-  <p class="mt-2 text-sm text-plum-soft max-w-md mx-auto leading-relaxed">{message}</p>
+<div class="empty-state">
+  <span class="empty-state-icon" aria-hidden="true">
+    <Icon name="tabler:search-off" />
+  </span>
+  <h3 class="empty-state-title">{title}</h3>
+  <p class="empty-state-message">{message}</p>
   {
     actionHref && actionLabel && (
-      <a href={actionHref} class="mt-6 cm-btn-primary inline-flex">
+      <a href={actionHref} class="cm-btn-primary empty-state-action">
         {actionLabel}
       </a>
     )
   }
 </div>
+
+<style>
+  .empty-state {
+    padding: 48px 24px;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    text-align: center;
+  }
+  .empty-state-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    margin-bottom: 16px;
+    border-radius: 50%;
+    background: var(--mist);
+    color: var(--ink-soft);
+  }
+  .empty-state-icon :global(svg) {
+    width: 24px;
+    height: 24px;
+  }
+  .empty-state-title {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .empty-state-message {
+    max-width: 28em;
+    margin: 8px auto 0;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+  .empty-state-action {
+    margin-top: 24px;
+  }
+</style>

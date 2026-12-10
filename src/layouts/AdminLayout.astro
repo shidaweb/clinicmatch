@@ -1,5 +1,24 @@
 ---
+/**
+ * 運営管理（/admin）の枠組み。運営スタッフが長時間使う業務画面なので、公開サイトより密度を高くしている。
+ * 上：インク地の細いトップバー（ロゴ＋「運営管理」、公開サイト・マイページ・ログアウト）
+ * PC（1024px 以上）：左に業務メニュー（AdminNav）、右に作業領域（最大 1440px）
+ * SP・タブレット：トップバーの下に開閉式メニュー（details）
+ *
+ * このファイルのグローバルスタイル（is:global）に、運営画面で共有する部品を置いている。
+ *   - .adm-status[data-tone]        … 状態タグ（ok=完了・公開／warn=対応中・審査中／danger=差し戻し・期限超過／neutral=下書き・保管／outline=相手待ち）
+ *   - .adm-notice（--danger / --ok / --info） … お知らせ・エラー
+ *   - .adm-empty                    … 空状態
+ *   - .adm-section / .adm-section-head / .adm-h2 / .adm-count … 区切りと見出し
+ *   - .adm-panel                    … 白い面
+ *   - .adm-table-wrap / .adm-table  … 一覧の表（SP では行をカード状に積む。td に data-label、全幅にする列は .is-main）
+ *   - .adm-tiles / .adm-tile        … 数字が主役のタイル（a にすると絞り込みのチップ。選択中は aria-current）
+ *   - .adm-field / .adm-field-label … フォームの項目
+ *   - .adm-btn-danger               … 却下・差し戻しなどの枠ボタン（cm-btn-secondary と併用）
+ */
+import { Icon } from 'astro-icon/components';
 import Layout from '~/layouts/Layout.astro';
+import Logo from '~/components/Logo.astro';
 import AdminNav from '~/components/admin/AdminNav.astro';
 import type { MetaData } from '~/types';
 interface Props {
@@ -7,34 +26,75 @@ interface Props {
   title?: string;
   subtitle?: string;
   maxWidth?: '3xl' | '4xl' | '5xl' | '6xl';
+  /** 見出しの上に出す戻りリンク（例：{ href: '/admin/crm', label: '全案件へ' }） */
+  back?: { href: string; label: string };
 }
-const { metadata, title, subtitle, maxWidth = '5xl' } = Astro.props;
+const { metadata, title, subtitle, maxWidth = '5xl', back } = Astro.props;
+const hasActions = Astro.slots.has('actions');
 ---
 
 <Layout metadata={{ ...metadata, robots: { index: false, follow: false } }}>
   <div class="admin-shell">
     <a href="#admin-content" class="admin-skip">本文へ移動</a>
     <header class="admin-topbar">
-      <a href="/admin" class="admin-brand">クリニックマッチ <span>運営管理</span></a>
-      <nav aria-label="サイトへの移動" class="flex gap-4">
-        <a href="/account" class="admin-site-link">マイページ</a><a href="/" class="admin-site-link">公開サイト ↗</a>
+      <a href="/admin" class="admin-brand" aria-label="クリニックマッチ 運営管理トップ">
+        <Logo tone="light" />
+        <span class="admin-brand-label">運営管理</span>
+      </a>
+      <nav aria-label="サイトへの移動" class="admin-site-nav">
+        <a href="/" class="admin-site-link">
+          <Icon name="tabler:world" aria-hidden="true" />
+          <span>公開サイト</span>
+        </a>
+        <a href="/account" class="admin-site-link">
+          <Icon name="tabler:user-circle" aria-hidden="true" />
+          <span>マイページ</span>
+        </a>
         <form method="post" action="/api/auth/logout">
-          <button type="submit" class="admin-site-link">ログアウト</button>
+          <button type="submit" class="admin-site-link">
+            <Icon name="tabler:logout" aria-hidden="true" />
+            <span>ログアウト</span>
+          </button>
         </form>
       </nav>
     </header>
     <div class="admin-workspace">
-      <aside class="admin-sidebar"><AdminNav /></aside>
-      <details class="admin-mobile-nav"><summary>運営メニュー</summary><AdminNav /></details>
+      <aside class="admin-sidebar">
+        <div class="admin-sidebar-inner"><AdminNav /></div>
+      </aside>
+      <details class="admin-mobile-nav">
+        <summary>
+          <Icon name="tabler:menu-2" aria-hidden="true" class="admin-mobile-nav-icon" />
+          <span class="admin-mobile-nav-title">運営メニュー</span>
+          <AdminNav variant="current" />
+          <Icon name="tabler:chevron-down" aria-hidden="true" class="admin-mobile-nav-chevron" />
+        </summary>
+        <div class="admin-mobile-nav-body"><AdminNav /></div>
+      </details>
       <main
         id="admin-content"
         class:list={['admin-content', { 'admin-content-narrow': ['3xl', '4xl'].includes(maxWidth) }]}
       >
         {
+          back && (
+            <a href={back.href} class="admin-back">
+              <Icon name="tabler:chevron-left" aria-hidden="true" />
+              <span>{back.label}</span>
+            </a>
+          )
+        }
+        {
           title && (
             <header class="admin-page-heading">
-              <h1>{title}</h1>
-              {subtitle && <p>{subtitle}</p>}
+              <div class="admin-page-heading-text">
+                <h1>{title}</h1>
+                {subtitle && <p>{subtitle}</p>}
+              </div>
+              {hasActions && (
+                <div class="admin-page-actions">
+                  <slot name="actions" />
+                </div>
+              )}
             </header>
           )
         }
@@ -44,114 +104,215 @@ const { metadata, title, subtitle, maxWidth = '5xl' } = Astro.props;
   </div>
 </Layout>
 <style is:global>
+  /* ==========================================================================
+     枠組み
+     ========================================================================== */
   .admin-shell {
     min-height: 100vh;
-    background: var(--cream);
-    color: var(--plum);
-    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--porcelain);
+    color: var(--ink);
+    font-family: var(--font-jp);
+    font-size: 14px;
+    line-height: 1.7;
     letter-spacing: normal;
   }
+
+  /* ---- トップバー（インク地） ---- */
   .admin-topbar {
-    min-height: 64px;
-    padding: 12px 28px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
-    border-bottom: 1px solid var(--line);
-    background: var(--ivory);
+    gap: 16px;
+    min-height: 52px;
+    padding: 0 20px;
+    background: var(--ink);
+    color: #fff;
   }
   .admin-brand {
-    font-size: 17px;
-    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    min-width: 0;
+    border-radius: var(--radius-sm);
   }
-  .admin-brand span {
+  .admin-topbar .admin-brand .cm-logo-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .admin-topbar .admin-brand .cm-logo-word {
+    font-size: 16px;
+  }
+  .admin-brand-label {
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+    background: rgb(255 255 255 / 0.12);
     font-size: 12px;
-    font-weight: 400;
-    color: var(--plum-soft);
-    margin-left: 16px;
+    font-weight: 700;
+    line-height: 1.6;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .admin-site-nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
   }
   .admin-site-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: var(--radius-sm);
     font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    color: rgb(255 255 255 / 0.8);
     white-space: nowrap;
-    padding: 10px 0;
+    transition:
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease;
   }
+  .admin-site-link:hover {
+    background: rgb(255 255 255 / 0.1);
+    color: #fff;
+  }
+  .admin-site-link svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .admin-topbar :is(a, button):focus-visible {
+    outline-color: var(--beam-glow);
+  }
+
+  /* ---- 作業領域 ---- */
   .admin-workspace {
     display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
-    max-width: 1600px;
-    margin: auto;
+    grid-template-columns: 224px minmax(0, 1fr);
+    min-height: calc(100vh - 52px);
   }
   .admin-sidebar {
-    padding: 28px 16px;
     border-right: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .admin-sidebar-inner {
+    position: sticky;
+    top: 0;
+    max-height: 100vh;
+    overflow-y: auto;
+    padding: 20px 12px 32px;
   }
   .admin-content {
     min-width: 0;
-    padding: 32px;
+    width: 100%;
+    max-width: 1440px;
+    padding: 24px 32px 72px;
   }
   .admin-content-narrow {
-    max-width: 1000px;
-    width: 100%;
+    max-width: 960px;
   }
+
+  .admin-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    margin: -4px 0 6px -4px;
+    padding-right: 6px;
+    border-radius: var(--radius-xs);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-soft);
+  }
+  .admin-back:hover {
+    color: var(--ink);
+  }
+  .admin-back svg {
+    width: 18px;
+    height: 18px;
+  }
+
   .admin-page-heading {
-    margin-bottom: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 20px;
+  }
+  .admin-page-heading-text {
+    min-width: 0;
+    flex: 1 1 360px;
   }
   .admin-page-heading h1 {
-    font-size: 24px;
-    line-height: 1.5;
+    font-size: 22px;
     font-weight: 700;
+    line-height: 1.45;
+    color: var(--ink);
   }
   .admin-page-heading p {
-    margin-top: 8px;
-    font-size: 14px;
-    line-height: 1.8;
-    color: var(--plum-soft);
-    max-width: 70ch;
+    margin-top: 4px;
+    max-width: 64em;
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--ink-soft);
   }
-  .admin-shell .cm-heading,
-  .admin-shell .font-heading {
-    font-family: inherit;
+  .admin-page-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
   }
-  .admin-shell .cm-card,
-  .admin-shell .cm-list-item {
-    border-radius: 8px;
-    box-shadow: none;
-  }
-  .admin-shell :is(.cm-btn-primary, .cm-btn-secondary, .cm-btn-dark) {
-    border-radius: 6px;
-    min-height: 44px;
-  }
-  .admin-shell .cm-btn-primary {
-    background: var(--plum);
-  }
-  .admin-shell .cm-btn-primary:hover {
-    background: var(--rose-deep);
-  }
-  .admin-shell :is(input, textarea, select) {
-    font-size: 16px;
-  }
-  .admin-shell :is(a, button, summary):focus-visible {
-    outline: 2px solid var(--rose-deep);
-    outline-offset: 3px;
-  }
-  .admin-shell summary {
-    cursor: pointer;
-  }
+
+  /* ---- SP・タブレット：開閉式メニュー ---- */
   .admin-mobile-nav {
     display: none;
   }
-  .admin-skip {
-    position: fixed;
-    top: -80px;
-    left: 16px;
-    z-index: 100;
-    background: var(--ivory);
-    padding: 12px;
+  .admin-mobile-nav summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 48px;
+    list-style: none;
+    cursor: pointer;
   }
-  .admin-skip:focus {
-    top: 12px;
+  .admin-mobile-nav summary::-webkit-details-marker {
+    display: none;
   }
+  .admin-mobile-nav-icon {
+    width: 20px;
+    height: 20px;
+    color: var(--ink-soft);
+  }
+  .admin-mobile-nav-title {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .admin-mobile-nav-title + .admin-nav-current::before {
+    content: '';
+    display: inline-block;
+    width: 1px;
+    height: 12px;
+    margin-right: 10px;
+    background: var(--line-strong);
+    vertical-align: -1px;
+  }
+  .admin-mobile-nav-chevron {
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    color: var(--ink-soft);
+    transition: transform var(--dur-fast) ease;
+  }
+  .admin-mobile-nav[open] .admin-mobile-nav-chevron {
+    transform: rotate(180deg);
+  }
+  .admin-mobile-nav-body {
+    padding: 4px 0 20px;
+  }
+
   @media (max-width: 1023px) {
     .admin-workspace {
       display: block;
@@ -161,41 +322,551 @@ const { metadata, title, subtitle, maxWidth = '5xl' } = Astro.props;
     }
     .admin-mobile-nav {
       display: block;
-      padding: 0 20px;
+      padding: 0 24px;
       border-bottom: 1px solid var(--line);
-      background: var(--ivory);
-    }
-    .admin-mobile-nav[open] {
-      padding-bottom: 20px;
-    }
-    .admin-mobile-nav summary {
-      padding: 14px 0;
-      font-size: 14px;
+      background: var(--surface);
     }
     .admin-content {
-      padding: 24px 20px;
+      padding: 20px 24px 56px;
     }
   }
   @media (max-width: 639px) {
     .admin-topbar {
-      padding: 12px 16px;
-      gap: 12px;
+      gap: 8px;
+      padding: 0 8px 0 16px;
+    }
+    .admin-topbar .admin-brand .cm-logo-word {
+      display: none;
     }
     .admin-brand {
-      font-size: 15px;
-    }
-    .admin-brand span {
-      display: block;
-      margin: 2px 0 0;
+      gap: 8px;
     }
     .admin-site-link {
-      font-size: 12px;
+      width: 40px;
+      height: 40px;
+      justify-content: center;
+      padding: 0;
+    }
+    .admin-site-link span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .admin-site-link svg {
+      width: 20px;
+      height: 20px;
+    }
+    .admin-mobile-nav {
+      padding: 0 16px;
     }
     .admin-content {
-      padding: 24px 16px;
+      padding: 20px 16px 48px;
+    }
+    .admin-page-heading {
+      margin-bottom: 16px;
     }
     .admin-page-heading h1 {
-      font-size: 22px;
+      font-size: 20px;
     }
+    .admin-page-actions {
+      width: 100%;
+    }
+  }
+
+  /* ---- 既存部品の運営向け調整（密度を上げる） ---- */
+  .admin-shell .cm-heading,
+  .admin-shell .font-heading {
+    font-family: inherit;
+  }
+  .admin-shell :is(.cm-input, select):not([multiple]) {
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 16px;
+    font-weight: 400;
+  }
+  .admin-shell textarea.cm-input {
+    line-height: 1.7;
+  }
+  @media (min-width: 1024px) {
+    .admin-shell :is(.cm-input, select):not([multiple]) {
+      min-height: 40px;
+      font-size: 14px;
+    }
+  }
+  .admin-shell :is(.cm-btn-primary, .cm-btn-secondary, .cm-btn-dark):not(.cm-btn-sm) {
+    min-height: 44px;
+  }
+  .admin-shell :is(.cm-btn-primary, .cm-btn-secondary, .cm-btn-dark, .cm-btn-ghost).cm-btn-sm {
+    min-height: 36px;
+    padding-inline: 12px;
+  }
+  .admin-shell .cm-btn-sm svg {
+    width: 16px;
+    height: 16px;
+  }
+  .admin-shell .cm-btn-secondary.adm-btn-danger {
+    border-color: rgb(180 35 47 / 0.55);
+    color: var(--color-danger);
+  }
+  .admin-shell .cm-btn-secondary.adm-btn-danger:hover {
+    border-color: var(--color-danger);
+    background: var(--color-danger-bg);
+  }
+  .admin-shell summary {
+    cursor: pointer;
+  }
+  .admin-skip {
+    position: fixed;
+    top: -80px;
+    left: 16px;
+    z-index: 100;
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .admin-skip:focus {
+    top: 12px;
+  }
+
+  /* ==========================================================================
+     共有部品：状態タグ（マイページの acct-status と同じ色の意味）
+     <span class="adm-status" data-tone="ok|warn|danger|neutral|outline">…</span>
+     ========================================================================== */
+  .adm-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+    background: var(--mist);
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    vertical-align: 1px;
+  }
+  .adm-status::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  .adm-status[data-tone='ok'] {
+    background: var(--mint-bg);
+    color: var(--mint-ink);
+  }
+  .adm-status[data-tone='warn'] {
+    background: var(--amber-bg);
+    color: var(--amber-ink);
+  }
+  .adm-status[data-tone='danger'] {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+  }
+  .adm-status[data-tone='outline'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+
+  /* ==========================================================================
+     共有部品：お知らせ・空状態・見出し・面
+     ========================================================================== */
+  .adm-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--ink);
+  }
+  .adm-notice > svg {
+    width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    color: var(--ink-soft);
+  }
+  .adm-notice strong {
+    font-weight: 700;
+  }
+  .adm-notice ul {
+    margin-top: 2px;
+    padding-left: 1.2em;
+    list-style: disc;
+  }
+  .adm-notice--ok {
+    border-color: transparent;
+    background: var(--mint-bg);
+  }
+  .adm-notice--ok > svg {
+    color: var(--mint-ink);
+  }
+  .adm-notice--danger {
+    border-color: transparent;
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+  }
+  .adm-notice--danger > svg {
+    color: var(--color-danger);
+  }
+
+  .adm-empty {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    padding: 24px 20px;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .adm-empty-title {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  .adm-empty p {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+
+  .adm-section + .adm-section {
+    margin-top: 32px;
+  }
+  .adm-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-bottom: 10px;
+  }
+  .adm-h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .adm-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: var(--radius-xs);
+    background: var(--mist);
+    font-family: var(--font-num);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .adm-note {
+    font-size: 12px;
+    line-height: 1.75;
+    color: var(--ink-soft);
+  }
+  .adm-panel {
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .adm-sub {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .adm-id {
+    font-family: var(--font-num);
+    font-size: 12px;
+    color: var(--ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .adm-title-link {
+    font-weight: 700;
+    color: var(--ink);
+    text-underline-offset: 3px;
+  }
+  .adm-title-link:hover {
+    color: var(--beam-deep);
+    text-decoration: underline;
+  }
+
+  /* ==========================================================================
+     共有部品：一覧の表
+     <div class="adm-table-wrap"><table class="adm-table">…</table></div>
+     td に data-label（SP で項目名になる）。全幅にする列は .is-main、数値は .is-num、操作は .is-actions。
+     行全体をリンクにする場合は tr.is-linked と a.adm-row-link（文字の選択が要る表では使わない）。
+     ========================================================================== */
+  .adm-table-wrap {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .adm-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .adm-table th {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--line);
+    background: var(--porcelain);
+    text-align: left;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .adm-table td {
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .adm-table tbody tr:first-child td {
+    border-top: 0;
+  }
+  .adm-table tbody tr {
+    transition: background-color var(--dur-fast) ease;
+  }
+  .adm-table tbody tr:hover {
+    background: var(--porcelain);
+  }
+  .adm-table :is(th, td).is-num {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .adm-table td.is-num {
+    font-family: var(--font-num);
+    font-variant-numeric: tabular-nums;
+  }
+  .adm-table :is(th, td).is-actions {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .adm-table td.is-middle {
+    vertical-align: middle;
+  }
+  .adm-actions {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .adm-table tr.is-linked {
+    position: relative;
+    cursor: pointer;
+  }
+  .adm-row-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .adm-table tr.is-linked:hover .adm-row-link {
+    color: var(--beam-deep);
+    text-decoration: underline;
+  }
+  @media (max-width: 767px) {
+    .adm-table-wrap {
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      overflow: visible;
+    }
+    .adm-table,
+    .adm-table tbody,
+    .adm-table tr,
+    .adm-table td {
+      display: block;
+      width: 100%;
+    }
+    .adm-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .adm-table tbody {
+      display: grid;
+      gap: 10px;
+    }
+    .adm-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 16px;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+    }
+    .adm-table tbody tr:hover {
+      background: var(--surface);
+    }
+    .adm-table td {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+    }
+    .adm-table td.is-main,
+    .adm-table td.is-actions {
+      grid-column: 1 / -1;
+    }
+    .adm-table td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 2px;
+      font-family: var(--font-jp);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-mute);
+    }
+    .adm-table :is(th, td).is-num,
+    .adm-table :is(th, td).is-actions {
+      text-align: left;
+      white-space: normal;
+    }
+    .adm-table td.is-actions {
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+    .adm-table td.is-actions:not(:has(a, button)) {
+      display: none;
+    }
+    .adm-actions {
+      display: flex;
+      justify-content: flex-start;
+    }
+  }
+
+  /* ==========================================================================
+     共有部品：数字が主役のタイル（a にすると絞り込みのチップ）
+     ========================================================================== */
+  .adm-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+  }
+  .adm-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 12px 16px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--ink);
+    transition:
+      border-color var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease,
+      background-color var(--dur-fast) ease;
+  }
+  .adm-tile-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  .adm-tile-label svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+  .adm-tile-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-num);
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+  .adm-tile-unit {
+    margin-left: 2px;
+    font-family: var(--font-jp);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink-soft);
+  }
+  .adm-tile[data-tone='danger'] .adm-tile-value,
+  .adm-tile[data-tone='danger'] .adm-tile-label {
+    color: var(--color-danger);
+  }
+  .adm-tile[data-tone='warn'] .adm-tile-label {
+    color: var(--amber-ink);
+  }
+  a.adm-tile:hover {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-soft);
+  }
+  a.adm-tile[aria-current] {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .adm-tile-current {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+    background: var(--ink);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.6;
+  }
+
+  /* ==========================================================================
+     共有部品：フォームの項目
+     <label class="adm-field"><span class="adm-field-label">項目名</span><input class="cm-input" /></label>
+     ========================================================================== */
+  .adm-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .adm-field-label {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .adm-field-help {
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--ink-soft);
   }
 </style>

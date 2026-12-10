@@ -1,9 +1,11 @@
 ---
 export const prerender = false;
 
+import { Icon } from 'astro-icon/components';
 import AccountLayout from '~/layouts/AccountLayout.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseServerClient } from '~/lib/supabase/server';
+import { categoryName } from '~/lib/categories';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile) return Astro.redirect('/auth/login');
@@ -11,43 +13,248 @@ if (!profile) return Astro.redirect('/auth/login');
 const supabase = createSupabaseServerClient(Astro.cookies, Astro.locals as never);
 const { data: threads } = await supabase
   .from('threads')
-  .select('id, kind, subject_type, contact_disclosed, status, created_at, listing_id, wanted_request_id')
+  .select('id, kind, subject_type, contact_disclosed, status, created_at, listing_id, wanted_request_id, buyer_org_id, seller_org_id')
   .or(`buyer_org_id.eq.${profile.org_id},seller_org_id.eq.${profile.org_id}`)
   .order('created_at', { ascending: false });
+
+// 表示用：各スレッドの最新メッセージ（RLS で自分に見えるものだけ）と、対象の機種名
+type LastMessage = { thread_id: string; sender_type: string; body: string; created_at: string };
+type Subject = { id: string; maker: string | null; model: string | null; category_slug: string | null };
+const threadIds = (threads ?? []).map((t) => t.id);
+const listingIds = [...new Set((threads ?? []).map((t) => t.listing_id).filter(Boolean))] as string[];
+const wantedIds = [...new Set((threads ?? []).map((t) => t.wanted_request_id).filter(Boolean))] as string[];
+const [{ data: recentMessages }, { data: listingSubjects }, { data: wantedSubjects }] = await Promise.all([
+  threadIds.length
+    ? supabase
+        .from('messages')
+        .select('thread_id, sender_type, body, created_at')
+        .in('thread_id', threadIds)
+        .order('created_at', { ascending: false })
+        .limit(500)
+    : Promise.resolve({ data: [] as LastMessage[] }),
+  listingIds.length
+    ? supabase.from('listings').select('id, maker, model, category_slug').in('id', listingIds)
+    : Promise.resolve({ data: [] as Subject[] }),
+  wantedIds.length
+    ? supabase.from('wanted_requests').select('id, maker, model, category_slug').in('id', wantedIds)
+    : Promise.resolve({ data: [] as Subject[] }),
+]);
+const lastByThread = new Map<string, LastMessage>();
+for (const m of (recentMessages ?? []) as LastMessage[]) if (!lastByThread.has(m.thread_id)) lastByThread.set(m.thread_id, m);
+const subjects = new Map<string, Subject>();
+for (const s of [...(listingSubjects ?? []), ...(wantedSubjects ?? [])] as Subject[]) subjects.set(s.id, s);
+
+const SENDER = { buyer: '買い手', seller: '売り手', operator: '運営' } as Record<string, string>;
+const now = new Date();
+const dayKey = (d: Date) => new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short' }).format(d);
+const formatWhen = (value: string) => {
+  const d = new Date(value);
+  if (dayKey(d) === dayKey(now))
+    return new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' }).format(d);
+  const sameYear =
+    new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric' }).format(d) ===
+    new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', year: 'numeric' }).format(now);
+  return new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo',
+    ...(sameYear ? {} : { year: 'numeric' }),
+    month: 'numeric',
+    day: 'numeric',
+  }).format(d);
+};
+
+const rows = (threads ?? []).map((t) => {
+  const mySide = t.buyer_org_id === profile.org_id ? 'buyer' : 'seller';
+  const counterpart = mySide === 'buyer' ? '売り手' : '買い手';
+  const subject = subjects.get((t.subject_type === 'listing' ? t.listing_id : t.wanted_request_id) ?? '');
+  const title =
+    subject?.maker && subject?.model
+      ? `${subject.maker} ${subject.model}`
+      : subject?.category_slug
+        ? categoryName(subject.category_slug)
+        : t.subject_type === 'listing'
+          ? '売りたいの出品'
+          : '買いたいのリクエスト';
+  const last = lastByThread.get(t.id);
+  // 既読の記録はないため、最新の発言が相手（または運営）のものを「新着」として強調する
+  const incoming = Boolean(last && last.sender_type !== mySide && t.status === 'open');
+  return { t, counterpart, title, last, incoming };
+});
 
 const metadata = { title: 'メッセージ' };
 ---
 
-<AccountLayout metadata={metadata} title="メッセージ" maxWidth="3xl">
-  <ul class="space-y-3">
-    {
-      (threads ?? []).length ? (
-        threads!.map((t) => (
+<AccountLayout
+  metadata={metadata}
+  title="メッセージ"
+  subtitle="運営が仲介するやり取りです。相手の名前と連絡先は、双方の合意後に表示されます。"
+>
+  {
+    rows.length ? (
+      <ul class="th-list">
+        {rows.map(({ t, counterpart, title, last, incoming }) => (
           <li>
-            <a href={`/account/threads/${t.id}`} class="block cm-list-item hover:shadow-sm transition">
-              <div class="flex justify-between items-start gap-3">
-                <div>
-                  <span class:list={[
-                    'inline-flex rounded-full px-2 py-0.5 text-xs font-semibold text-white',
-                    t.kind === 'qa' ? 'bg-rose' : 'bg-gold',
-                  ]}>
+            <a href={`/account/threads/${t.id}`} class:list={['th-row', { 'is-incoming': incoming }]}>
+              <span class="th-dot" aria-hidden="true" />
+              <span class="th-body">
+                <span class="th-top">
+                  <span class="th-title num">{title}</span>
+                  <span class="th-when num">{formatWhen(last?.created_at ?? t.created_at)}</span>
+                </span>
+                <span class="th-tags">
+                  <span class={t.kind === 'qa' ? 'cm-tag-neutral' : 'cm-tag-sage'}>
                     {t.kind === 'qa' ? 'コメント' : '仲介'}
                   </span>
-                  <p class="mt-2 text-sm text-plum">
-                    {t.subject_type === 'listing' ? '売りたい出品' : '買いたいリクエスト'} に関するスレッド
-                  </p>
-                </div>
-                <div class="text-right text-xs text-plum-soft">
-                  <p>{t.status === 'open' ? '進行中' : '終了'}</p>
-                  {t.contact_disclosed && <p class="text-rose mt-1">連絡先開示済</p>}
-                </div>
-              </div>
+                  <span class="th-party">
+                    対象：{t.subject_type === 'listing' ? '売りたい' : '買いたい'}／相手：{counterpart}
+                  </span>
+                  {t.status !== 'open' && <span class="cm-tag-neutral">終了</span>}
+                  {t.contact_disclosed && <span class="cm-tag-sell">連絡先開示済み</span>}
+                </span>
+                <span class="th-excerpt">
+                  {incoming && <span class="sr-only">新着：</span>}
+                  {last ? (
+                    <>
+                      <span class="th-sender">{SENDER[last.sender_type] ?? last.sender_type}：</span>
+                      {last.body}
+                    </>
+                  ) : (
+                    <span class="th-none">まだメッセージはありません</span>
+                  )}
+                </span>
+              </span>
+              <Icon name="tabler:chevron-right" class="th-arrow" aria-hidden="true" />
             </a>
           </li>
-        ))
-      ) : (
-        <li class="text-sm text-plum-soft">進行中のスレッドはありません</li>
-      )
-    }
-  </ul>
+        ))}
+      </ul>
+    ) : (
+      <div class="acct-empty">
+        <p class="acct-empty-title">進行中のやり取りはありません。</p>
+        <p>
+          <span class="nb">関心や提案を送ると、運営が仲介を始めた時点でここに表示されます。</span>
+        </p>
+        <a href="/account/approaches" class="cm-link">
+          関心・提案を見る
+        </a>
+      </div>
+    )
+  }
 </AccountLayout>
+
+<style>
+  .th-list {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .th-list > li + li {
+    border-top: 1px solid var(--line);
+  }
+  .th-row {
+    display: grid;
+    grid-template-columns: 8px minmax(0, 1fr) 18px;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 16px 16px 14px;
+    transition: background-color var(--dur-fast) ease;
+  }
+  .th-row:hover {
+    background: color-mix(in srgb, var(--porcelain) 60%, var(--surface));
+  }
+  .th-dot {
+    align-self: start;
+    width: 8px;
+    height: 8px;
+    margin-top: 8px;
+    border-radius: 50%;
+  }
+  .is-incoming .th-dot {
+    background: var(--beam);
+    box-shadow: 0 0 0 3px var(--beam-tint);
+  }
+  .th-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    min-width: 0;
+  }
+  .th-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .th-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .is-incoming .th-title {
+    font-weight: 700;
+  }
+  .th-when {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--ink-mute);
+  }
+  .is-incoming .th-when {
+    font-weight: 600;
+    color: var(--beam-deep);
+  }
+  .th-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  .th-party {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .th-excerpt {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+    overflow-wrap: anywhere;
+  }
+  .is-incoming .th-excerpt {
+    color: var(--ink);
+    font-weight: 700;
+  }
+  .th-sender {
+    color: var(--ink-mute);
+    font-weight: 500;
+  }
+  .th-none {
+    color: var(--ink-mute);
+  }
+  .th-row :global(.th-arrow) {
+    width: 18px;
+    height: 18px;
+    color: var(--ink-mute);
+    transition: transform var(--dur-fast) ease;
+  }
+  .th-row:hover :global(.th-arrow) {
+    color: var(--ink);
+    transform: translateX(2px);
+  }
+
+  @media (min-width: 640px) {
+    .th-row {
+      padding: 18px 20px 18px 18px;
+      gap: 14px;
+    }
+    .th-excerpt {
+      font-size: 14px;
+    }
+  }
+</style>

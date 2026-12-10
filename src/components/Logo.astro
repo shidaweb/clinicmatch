@@ -1,11 +1,71 @@
 ---
-import { Icon } from 'astro-icon/components';
 import { SITE } from 'astrowind:config';
+
+interface Props {
+  tone?: 'ink' | 'light';
+  class?: string;
+}
+const { tone = 'ink', class: className = '' } = Astro.props;
 ---
 
-<span class="self-center flex items-center gap-2.5 text-2xl md:text-[1.65rem] font-heading font-bold text-plum whitespace-nowrap">
-  <span class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-rose/10 border border-rose/25 shrink-0">
-    <Icon name="tabler:stethoscope" class="w-5 h-5 text-rose" />
-  </span>
-  {SITE?.name}
+<span class:list={['cm-logo', `cm-logo--${tone}`, className]}>
+  <!-- 2台（売り手・買い手）をひと筋のビームが結ぶマーク -->
+  <svg class="cm-logo-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <rect width="32" height="32" rx="8" class="cm-logo-tile"></rect>
+    <path d="M9 16h14" class="cm-logo-beam"></path>
+    <circle cx="8.5" cy="16" r="3.5" class="cm-logo-node"></circle>
+    <circle cx="23.5" cy="16" r="3.5" class="cm-logo-node"></circle>
+  </svg>
+  <span class="cm-logo-word">{SITE?.name}</span>
 </span>
+
+<style>
+  .cm-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+  }
+  .cm-logo-mark {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+  }
+  .cm-logo-tile {
+    fill: var(--ink);
+  }
+  .cm-logo-beam {
+    stroke: var(--beam-glow);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+  }
+  .cm-logo-node {
+    fill: #fff;
+  }
+  .cm-logo-word {
+    font-family: var(--font-jp);
+    font-feature-settings: 'palt' 1;
+    font-size: 19px;
+    font-weight: 900;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    line-height: 1;
+  }
+  @media (max-width: 374px) {
+    .cm-logo-word {
+      font-size: 17px;
+    }
+  }
+  .cm-logo--light .cm-logo-tile {
+    fill: #fff;
+  }
+  .cm-logo--light .cm-logo-node {
+    fill: var(--ink);
+  }
+  .cm-logo--light .cm-logo-beam {
+    stroke: var(--beam);
+  }
+  .cm-logo--light .cm-logo-word {
+    color: #fff;
+  }
+</style>

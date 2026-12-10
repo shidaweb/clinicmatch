@@ -5,26 +5,28 @@
   <div class="grid md:grid-cols-2 gap-8">
     <div>
       <div class="flex items-center justify-between mb-4">
-        <h3 class="font-heading text-lg font-semibold text-plum">新着の売りたい</h3>
-        <a href="/cases?view=active&type=listing" class="text-sm text-rose hover:underline">すべて見る</a>
+        <h3 class="text-lg font-bold text-ink">新着の売りたい</h3>
+        <a href="/cases?view=active&type=listing" class="cm-link">すべて見る</a>
       </div>
       <div id="new-listings" class="flex gap-4 overflow-x-auto pb-2 snap-x">
-        <p class="text-sm text-plum-soft">読み込み中…</p>
+        <p class="text-sm text-ink-soft">読み込み中…</p>
       </div>
     </div>
     <div>
       <div class="flex items-center justify-between mb-4">
-        <h3 class="font-heading text-lg font-semibold text-plum">新着の買いたい</h3>
-        <a href="/cases?view=active&type=wanted" class="text-sm text-rose hover:underline">すべて見る</a>
+        <h3 class="text-lg font-bold text-ink">新着の買いたい</h3>
+        <a href="/cases?view=active&type=wanted" class="cm-link">すべて見る</a>
       </div>
       <div id="new-wanted" class="flex gap-4 overflow-x-auto pb-2 snap-x">
-        <p class="text-sm text-plum-soft">読み込み中…</p>
+        <p class="text-sm text-ink-soft">読み込み中…</p>
       </div>
     </div>
   </div>
 </div>
 
 <script>
+  import { bindEquipmentPhotos, equipmentPhotoHtml } from '~/lib/device-art-html';
+
   const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL ?? '';
 
   function formatPrice(amount: number | null | undefined, max?: number | null) {
@@ -58,10 +60,17 @@
       ? `${supabaseUrl}/storage/v1/object/public/${bucket}/${storagePath}`
       : '';
 
-    if (!imageUrl) {
-      return `<div class="h-full w-full flex items-center justify-center text-xs text-muted bg-cream">${escapeHtml(modelLabel || '画像なし')}</div>`;
-    }
-    return `<img src="${imageUrl}" alt="${escapeHtml(modelLabel)}" class="h-full w-full object-cover" loading="lazy" />`;
+    // 写真が無い・読み込めないときは代替パネル（DeviceArt）が見える
+    return equipmentPhotoHtml({
+      src: imageUrl || null,
+      alt: modelLabel,
+      category: typeof item.category_slug === 'string' ? item.category_slug : null,
+      kind: String((kind === 'listing' ? item.listing_kind : item.listing_kind_pref) ?? 'device'),
+      maker: typeof item.maker === 'string' ? item.maker : null,
+      model: modelLabel,
+      status: kind === 'listing' ? '写真未登録' : '購入希望',
+      plate: false,
+    });
   }
 
   function cardHtml(kind: 'listing' | 'wanted', item: Record<string, unknown>) {
@@ -80,19 +89,19 @@
     const safeYear = escapeHtml(year);
     const commentCount = Number(item.comment_count ?? 0);
     const commentHtml = commentCount > 0
-      ? `<span class="inline-flex items-center gap-1 text-xs text-plum-soft">💬 ${escapeHtml(commentCount)}</span>`
+      ? `<span class="mt-1 inline-flex items-center gap-1 text-xs text-ink-soft">コメント <span class="num">${escapeHtml(commentCount)}</span>件</span>`
       : '';
     return `
       <a href="${safeHref}" class="cm-post-card group block shrink-0 w-56 snap-start">
-        <div class="cm-post-card-image">
+        <div class="aspect-[4/3] border-b border-line bg-mist [&_.eq-photo]:h-full [&_.eq-photo]:w-full">
           ${imageHtml(kind, item, String(model))}
         </div>
         <div class="p-4">
           <span class="${tagClass}">${tagLabel}</span>
-          <h4 class="mt-2 font-bold text-[15px] text-plum line-clamp-2 group-hover:text-rose-deep">${safeModel}</h4>
-          ${maker ? `<p class="mt-0.5 text-xs text-plum-soft truncate">${safeMaker}</p>` : ''}
-          ${year ? `<p class="mt-2 text-[11px] text-plum-soft font-heading">${safeYear}</p>` : ''}
-          <p class="mt-2 font-heading text-base font-semibold text-rose-deep tabular-nums">${safePrice}</p>
+          <h4 class="num mt-2 line-clamp-2 text-[15px] font-bold text-ink group-hover:text-beam-deep">${safeModel}</h4>
+          ${maker ? `<p class="mt-0.5 truncate text-xs text-ink-soft">${safeMaker}</p>` : ''}
+          ${year ? `<p class="num mt-2 text-[11px] text-ink-soft">${safeYear}</p>` : ''}
+          <p class="num mt-2 text-base font-bold text-ink">${safePrice}</p>
           ${commentHtml}
         </div>
       </a>
@@ -109,18 +118,19 @@
       if (listingsEl) {
         listingsEl.innerHTML = data.listings?.length
           ? data.listings.map((item: Record<string, unknown>) => cardHtml('listing', item)).join('')
-          : '<p class="text-sm text-plum-soft">募集中の出品はまだありません</p>';
+          : '<p class="text-sm text-ink-soft">募集中の出品はまだありません</p>';
       }
       if (wantedEl) {
         wantedEl.innerHTML = data.wanted?.length
           ? data.wanted.map((item: Record<string, unknown>) => cardHtml('wanted', item)).join('')
-          : '<p class="text-sm text-plum-soft">募集中の買いたいはまだありません</p>';
+          : '<p class="text-sm text-ink-soft">募集中の買いたいはまだありません</p>';
       }
+      bindEquipmentPhotos(document.getElementById('new-arrivals') ?? document);
     } catch {
       const listingsEl = document.getElementById('new-listings');
       const wantedEl = document.getElementById('new-wanted');
-      if (listingsEl) listingsEl.innerHTML = '<p class="text-sm text-plum-soft">読み込めませんでした</p>';
-      if (wantedEl) wantedEl.innerHTML = '<p class="text-sm text-plum-soft">読み込めませんでした</p>';
+      if (listingsEl) listingsEl.innerHTML = '<p class="text-sm text-ink-soft">読み込めませんでした。時間をおいてページを再読み込みしてください。</p>';
+      if (wantedEl) wantedEl.innerHTML = '<p class="text-sm text-ink-soft">読み込めませんでした。時間をおいてページを再読み込みしてください。</p>';
     }
   }
 

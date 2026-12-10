@@ -24,23 +24,23 @@ const href = getPermalink(`cases/${slug}`);
 const displayTitle = manufacturer && model ? `${manufacturer} ${model}` : title;
 ---
 
-<a href={href} class="group block cm-card p-4 hover:shadow-lg transition">
+<a href={href} class="group block cm-card-interactive p-4">
   <div class="flex items-start justify-between gap-3 mb-3">
     <span class="cm-tag-done">成約済</span>
-    <span class="text-xs text-ink-muted">{formatDateYMD(transactionDate)}</span>
+    <span class="num text-xs text-ink-mute">{formatDateYMD(transactionDate)}</span>
   </div>
 
-  <p class="text-xs text-plum-soft mb-1">{categoryLabel}</p>
-  <h3 class="font-heading font-semibold text-plum group-hover:text-rose line-clamp-2">{displayTitle}</h3>
+  <p class="mb-1 text-xs text-ink-soft">{categoryLabel}</p>
+  <h3 class="num line-clamp-2 font-bold text-ink transition-colors group-hover:text-beam-deep">{displayTitle}</h3>
 
-  <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+  <dl class="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3 text-sm">
     <div>
-      <dt class="text-plum-soft text-xs">製造</dt>
-      <dd class="font-medium text-plum tabular-nums">{formatDateYMD(manufacturedDate)}</dd>
+      <dt class="text-xs text-ink-mute">製造</dt>
+      <dd class="num font-medium text-ink">{formatDateYMD(manufacturedDate)}</dd>
     </div>
     <div>
-      <dt class="text-plum-soft text-xs">取引時期</dt>
-      <dd class="font-medium text-plum tabular-nums">{formatDateYMD(transactionDate)}</dd>
+      <dt class="text-xs text-ink-mute">取引時期</dt>
+      <dd class="num font-medium text-ink">{formatDateYMD(transactionDate)}</dd>
     </div>
   </dl>
 </a>

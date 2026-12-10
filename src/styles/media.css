@@ -1,0 +1,208 @@
+/* 機器写真の枠（EquipmentPhoto）と画像なし時の代替パネル（DeviceArt）。
+   クライアント側で組み立てるカード（lib/device-art-html.ts）からも使うためグローバルに置く。 */
+
+  .device-art {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 100%;
+    overflow: hidden;
+    color: var(--ink-soft);
+    background-color: var(--mist);
+    /* 方眼（仕様書の地）。8px と 40px の二重グリッド */
+    background-image:
+      linear-gradient(rgb(15 42 48 / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(15 42 48 / 0.05) 1px, transparent 1px),
+      linear-gradient(rgb(15 42 48 / 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(15 42 48 / 0.025) 1px, transparent 1px);
+    background-size:
+      40px 40px,
+      40px 40px,
+      8px 8px,
+      8px 8px;
+    background-position: -1px -1px;
+    container-type: inline-size;
+  }
+
+  .device-art-glyph {
+    position: absolute;
+    right: 5%;
+    top: 55%;
+    width: auto;
+    height: 70%;
+    max-width: 44%;
+    transform: translateY(-50%);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.9;
+  }
+  .device-art-glyph .g-beam {
+    stroke: var(--beam);
+    stroke-width: 2.4;
+  }
+  .device-art-glyph .g-fill {
+    fill: var(--beam);
+    fill-opacity: 0.18;
+  }
+
+  .device-art-top {
+    position: absolute;
+    inset: 12px 12px auto 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .device-art-status {
+    padding: 2px 6px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-xs);
+    background: rgb(255 255 255 / 0.7);
+    color: var(--ink-soft);
+    white-space: nowrap;
+  }
+  .device-art-readout {
+    color: var(--ink-soft);
+    font-weight: 600;
+    white-space: nowrap;
+    font-stretch: 92%;
+  }
+
+  .device-art-plate {
+    position: absolute;
+    left: 14px;
+    bottom: 12px;
+    max-width: 52%;
+    display: grid;
+    gap: 2px;
+    line-height: 1.3;
+  }
+  .device-art-maker {
+    font-size: 11px;
+    color: var(--ink-soft);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .device-art-model {
+    font-size: 17px;
+    font-weight: 700;
+    font-stretch: 94%;
+    color: var(--ink);
+    letter-spacing: -0.005em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .device-art-year {
+    font-size: 11px;
+    color: var(--ink-soft);
+  }
+
+  /* 銘板なし（カード）：シルエットを中央に、左下にカテゴリ名 */
+  .device-art--noplate .device-art-glyph {
+    right: 50%;
+    top: 54%;
+    height: 66%;
+    max-width: 70%;
+    transform: translate(50%, -50%);
+  }
+  .device-art-cat {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+  }
+
+  /* 行リストの小サムネ：シルエットのみ中央 */
+  .device-art--thumb .device-art-glyph {
+    right: 50%;
+    height: 86%;
+    max-width: 86%;
+    transform: translate(50%, -50%);
+    stroke-width: 3;
+  }
+
+  .device-art--hero .device-art-model {
+    font-size: clamp(20px, 4cqi, 30px);
+  }
+  .device-art--hero .device-art-plate {
+    left: 24px;
+    bottom: 22px;
+  }
+  .device-art--hero .device-art-top {
+    inset: 20px 20px auto 20px;
+    font-size: 12px;
+  }
+
+  @container (max-width: 220px) {
+    .device-art-model {
+      font-size: 14px;
+    }
+    .device-art-readout {
+      display: none;
+    }
+  }
+
+  .eq-photo {
+    position: relative;
+    margin: 0;
+    overflow: hidden;
+    background: var(--mist);
+    isolation: isolate;
+  }
+  .eq-photo > .device-art {
+    position: absolute;
+    inset: 0;
+  }
+  .eq-photo-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 360ms var(--ease-out);
+  }
+  .eq-photo-img.is-contain {
+    object-fit: contain;
+    background: var(--surface);
+  }
+  .eq-photo-img.is-cover {
+    object-fit: cover;
+  }
+  .eq-photo[data-loaded] .eq-photo-img {
+    opacity: 1;
+  }
+  .eq-photo-caption {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    z-index: 1;
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+    background: rgb(15 42 48 / 0.72);
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.6;
+    opacity: 0;
+    transition: opacity 360ms var(--ease-out);
+  }
+  .eq-photo[data-loaded] .eq-photo-caption {
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .eq-photo-img,
+    .eq-photo-caption {
+      transition: none;
+    }
+  }

@@ -1,0 +1,77 @@
+---
+/**
+ * 機器写真の枠。写真の下に常に DeviceArt（代替パネル）を敷き、
+ * 写真が無い・読み込めない・遅いときは代替パネルがそのまま見える。
+ * 写真が読み込めたらフェードで重ねる（レイアウトは動かない）。
+ */
+import DeviceArt from '~/components/DeviceArt.astro';
+
+interface Props {
+  src?: string | null;
+  srcset?: string;
+  sizes?: string;
+  alt?: string;
+  category?: string | null;
+  kind?: string | null;
+  maker?: string | null;
+  model?: string | null;
+  year?: number | string | null;
+  /** 写真の収め方。出品写真は contain（切らない）、イメージ写真は cover */
+  fit?: 'contain' | 'cover';
+  ratio?: string;
+  size?: 'card' | 'thumb' | 'hero';
+  /** 代替パネルに銘板を出すか（カードでは false） */
+  plate?: boolean;
+  /** 代替パネル左上の表示 */
+  status?: string;
+  loading?: 'lazy' | 'eager';
+  caption?: string;
+  class?: string;
+}
+
+const {
+  src,
+  srcset,
+  sizes,
+  alt = '',
+  category,
+  kind,
+  maker,
+  model,
+  year,
+  fit = 'contain',
+  ratio = '4 / 3',
+  size = 'card',
+  plate = true,
+  status,
+  loading = 'lazy',
+  caption,
+  class: className = '',
+} = Astro.props;
+---
+
+<figure class:list={['eq-photo', className]} style={`aspect-ratio:${ratio}`} data-eq-photo>
+  <DeviceArt category={category} kind={kind} maker={maker} model={model} year={year} size={size} plate={plate} status={status} />
+  {
+    src && (
+      <img
+        src={src}
+        srcset={srcset}
+        sizes={sizes}
+        alt={alt}
+        loading={loading}
+        decoding="async"
+        class:list={['eq-photo-img', fit === 'cover' ? 'is-cover' : 'is-contain']}
+      />
+    )
+  }
+  {caption && <figcaption class="eq-photo-caption">{caption}</figcaption>}
+</figure>
+
+
+<script>
+  import { bindEquipmentPhotos } from '~/lib/device-art-html';
+  // 読み込み済み（キャッシュ）・遅延・失敗・View Transitions 後の再描画のすべてに対応
+  bindEquipmentPhotos();
+  document.addEventListener('astro:page-load', () => bindEquipmentPhotos());
+</script>

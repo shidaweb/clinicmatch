@@ -1,212 +1,193 @@
 ---
+/**
+ * トップ「いま掲載中」。ページは事前生成のため、最新の掲載は /api/market/recent から取得して描く。
+ * 取得できない・掲載が少ないときは、成約事例と登録の案内で 3 枠を埋める。
+ */
 import type { DoneCasePreview } from '~/lib/home-page';
+import { getEnv } from '~/lib/env';
 
 interface Props {
   recentDoneCases: DoneCasePreview[];
 }
 
 const { recentDoneCases } = Astro.props;
+const supabaseUrl = getEnv('PUBLIC_SUPABASE_URL');
 ---
 
-<section class="py-[52px] md:py-[72px] bg-ivory border-y border-line">
-  <div class="max-w-content mx-auto px-4 sm:px-6">
-    <h2 class="cm-heading text-xl md:text-2xl font-semibold text-plum">募集中の機器・購入希望</h2>
-    <p class="mt-3 text-plum-soft max-w-2xl">販売中の機器、購入希望、これまでの成約事例を紹介しています。</p>
+<section
+  class="market-now"
+  aria-labelledby="market-now-heading"
+  data-market-now
+  data-supabase-url={supabaseUrl}
+  data-done-cases={JSON.stringify(recentDoneCases)}
+>
+  <div class="market-now-inner">
+    <header class="cm-section-head">
+      <div>
+        <h2 id="market-now-heading" class="cm-section-title">いま掲載中の機器</h2>
+        <p class="cm-section-lead">運営が内容を確認した売りたい・買いたいだけを掲載しています。</p>
+      </div>
+      <a href="/cases?view=active&type=listing" class="cm-link market-now-all">すべての在庫を見る</a>
+    </header>
 
-    <div id="market-now-grid" class="mt-8 grid gap-4 md:grid-cols-3" aria-live="polite">
+    <div class="market-now-grid" data-market-now-grid aria-live="polite" aria-busy="true">
       {
-        [0, 1, 2].map(() => (
-          <div class="market-skeleton rounded-card border border-line bg-ivory p-5 min-h-[220px] animate-pulse">
-            <div class="h-4 w-24 rounded bg-cream mb-4" />
-            <div class="h-5 w-3/4 rounded bg-cream mb-2" />
-            <div class="h-4 w-1/2 rounded bg-cream mb-6" />
-            <div class="h-7 w-2/5 rounded bg-cream mb-6" />
-            <div class="h-9 w-full rounded-pill bg-cream" />
+        [0, 1, 2, 3].map(() => (
+          <div class="market-card is-skeleton" aria-hidden="true">
+            <div class="market-card-media" />
+            <div class="market-card-body">
+              <span class="sk sk-tag" />
+              <span class="sk sk-title" />
+              <span class="sk sk-sub" />
+              <span class="sk sk-price" />
+            </div>
           </div>
         ))
       }
     </div>
-
-    <p id="market-now-more" class="mt-4 text-center hidden">
-      <a href="/cases?view=active&type=listing" class="text-sm text-rose font-semibold hover:underline">
-        すべて見る →
-      </a>
-    </p>
-    <p class="mt-3 text-center text-[11.5px] text-muted">価格帯は守秘のため幅で表示しています。</p>
+    <p class="market-now-note">価格は希望価格です。成約価格は守秘のため幅で表示しています。</p>
   </div>
 </section>
 
-<script define:vars={{ recentDoneCases }}>
-  function escapeHtml(value) {
-    return String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+<style is:global>
+  .market-now {
+    padding: 72px 0;
+  }
+  .market-now-inner {
+    max-width: var(--max-content);
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  .market-now-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .market-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: inherit;
+    transition:
+      border-color var(--dur-fast) ease,
+      box-shadow var(--dur-base) var(--ease-out),
+      transform var(--dur-base) var(--ease-out);
+  }
+  a.market-card:hover {
+    border-color: var(--line-strong);
+  }
+  .market-card-media {
+    aspect-ratio: 4 / 3;
+    background: var(--mist);
+    border-bottom: 1px solid var(--line);
+  }
+  .market-card-media .eq-photo {
+    width: 100%;
+    height: 100%;
+  }
+  .market-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px 16px;
+  }
+  .market-card-title {
+    font-family: var(--font-num);
+    font-size: 17px;
+    font-weight: 700;
+    font-stretch: 94%;
+    line-height: 1.35;
+    color: var(--ink);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .market-card-sub {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .market-card-price {
+    margin-top: auto;
+    padding-top: 8px;
+    font-family: var(--font-num);
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--price);
+    font-variant-numeric: tabular-nums;
+  }
+  .market-card-price small {
+    margin-left: 2px;
+    font-family: var(--font-jp);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-soft);
+  }
+  .market-card-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-mute);
   }
 
-  function formatPrice(amount, max) {
-    if (amount == null) return '応相談';
-    const min = `${Number(amount).toLocaleString('ja-JP')}円`;
-    return max == null || Number(max) === Number(amount) ? min : `${min}〜${Number(max).toLocaleString('ja-JP')}円`;
+  /* 登録の案内（枠を埋める） */
+  .market-card.is-invite {
+    justify-content: center;
+    gap: 14px;
+    padding: 24px 20px;
+    border-style: dashed;
+    border-color: var(--line-strong);
+    background: transparent;
+  }
+  .market-card.is-invite p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+  .market-card.is-invite strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 16px;
+    color: var(--ink);
   }
 
-  function formatTransactionMonth(ym) {
-    if (!ym || ym.length < 7) return ym;
-    const [y, m] = ym.split('-');
-    return `${y}年${Number(m)}月`;
-  }
-
-  function listingCard(item) {
-    const model = escapeHtml(item.model);
-    const maker = item.maker ? `<p class="text-xs text-muted">${escapeHtml(item.maker)}</p>` : '';
-    const href = `/cases/${escapeHtml(item.id)}?type=listing`;
-    return `
-      <article class="cm-card p-5 flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="cm-tag-sell">売りたい</span>
-        </div>
-        <h3 class="font-bold text-[15px] text-plum line-clamp-2">${model}</h3>
-        ${maker}
-        <p class="font-heading text-lg font-semibold text-rose-deep tabular-nums">${escapeHtml(formatPrice(item.asking_price, item.asking_price_max))}</p>
-        <a href="${href}" class="cm-btn-secondary text-sm mt-auto text-center">詳細を見る</a>
-      </article>
-    `;
-  }
-
-  function wantedCard(item) {
-    const model = escapeHtml(item.model ?? item.categories?.name ?? '買いたい');
-    const maker = item.maker ? escapeHtml(item.maker) : '';
-    const area = item.area_prefecture && item.area_city ? escapeHtml(`${item.area_prefecture}${item.area_city}`) : '';
-    return `
-      <article class="cm-card p-5 flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="inline-flex rounded-pill px-2.5 py-0.5 text-[11px] font-semibold text-success bg-sage/15">買いたい・募集中</span>
-          ${area ? `<span class="text-xs text-muted">${area}</span>` : ''}
-        </div>
-        <h3 class="font-bold text-[15px] text-plum line-clamp-2">${model}</h3>
-        ${maker ? `<p class="text-xs text-muted">${maker} ・ 希望価格</p>` : '<p class="text-xs text-muted">希望価格</p>'}
-        <p class="font-heading text-lg font-semibold text-rose-deep tabular-nums">${escapeHtml(formatPrice(item.budget))}</p>
-        <a href="/contact/sell" class="cm-btn-secondary text-sm mt-auto text-center">この条件に売る相談をする</a>
-      </article>
-    `;
-  }
-
-  function wantedFallbackCard() {
-    return `
-      <article class="cm-card p-5 flex flex-col gap-2">
-        <span class="inline-flex rounded-pill px-2.5 py-0.5 text-[11px] font-semibold text-success bg-sage/15 w-fit">買いたい・募集中</span>
-        <h3 class="font-bold text-[15px] text-plum">探している機器の募集を受付中</h3>
-        <p class="text-xs text-muted">脱毛・ピコ・HIFU・RF・痩身など</p>
-        <p class="font-heading text-lg font-semibold text-rose-deep">応相談</p>
-        <a href="/contact/buy" class="cm-btn-secondary text-sm mt-auto text-center">買いたい相談をする</a>
-      </article>
-    `;
-  }
-
-  function doneCard(item) {
-    const href = `/cases/${escapeHtml(item.slug)}`;
-    return `
-      <article class="cm-card p-5 flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="cm-tag-done">成約</span>
-          <span class="text-xs text-muted">${escapeHtml(formatTransactionMonth(item.transactionDate))}</span>
-        </div>
-        <h3 class="font-bold text-[15px] text-plum line-clamp-2">${escapeHtml(item.model)}</h3>
-        <p class="text-xs text-muted">${escapeHtml(item.manufacturer)} ・ ${escapeHtml(item.categoryLabel)}</p>
-        <p class="font-heading text-lg font-semibold text-rose-deep tabular-nums">${escapeHtml(item.priceRange)}</p>
-        <a href="${href}" class="cm-btn-secondary text-sm mt-auto text-center">事例の詳細を見る</a>
-      </article>
-    `;
-  }
-
-  function notifyCard() {
-    return `
-      <article class="rounded-lg border border-line bg-transparent p-5 flex flex-col items-center justify-center gap-3 text-center min-h-[220px]">
-        <p class="text-[13px] text-plum-soft leading-relaxed">
-          <strong class="text-plum">探している機種がありますか？</strong><br />
-          探している機種や予算を、購入希望として登録できます。
-        </p>
-        <a href="/auth/register?trade_side=buy" class="cm-btn-primary text-sm">購入希望を登録する</a>
-      </article>
-    `;
-  }
-
-  function buildCards(listings, wanted) {
-    const cards = [];
-    const doneQueue = [...recentDoneCases];
-    const wantedQueue = [...wanted];
-
-    if (listings.length >= 3) {
-      listings.slice(0, 3).forEach((item) => cards.push(listingCard(item)));
-      return { cards, showMore: true };
-    }
-
-    if (listings.length > 0) {
-      listings.forEach((item) => cards.push(listingCard(item)));
-      if (wantedQueue.length > 0) cards.push(wantedCard(wantedQueue.shift()));
-      if (cards.length < 3) cards.push(notifyCard());
-      return { cards: cards.slice(0, 3), showMore: false };
-    }
-
-    if (wantedQueue.length > 0) {
-      cards.push(wantedCard(wantedQueue.shift()));
-    } else {
-      cards.push(wantedFallbackCard());
-    }
-
-    if (doneQueue.length > 0) {
-      cards.push(doneCard(doneQueue.shift()));
-    } else if (recentDoneCases.length > 0) {
-      cards.push(doneCard(recentDoneCases[0]));
-    }
-
-    cards.push(notifyCard());
-    return { cards: cards.slice(0, 3), showMore: false };
-  }
-
-  async function loadMarketNow() {
-    const grid = document.getElementById('market-now-grid');
-    const more = document.getElementById('market-now-more');
-    if (!grid) return;
-
-    let listings = [];
-    let wanted = [];
-
-    try {
-      const res = await fetch('/api/market/recent');
-      if (res.ok) {
-        const data = await res.json();
-        listings = data.listings ?? [];
-        wanted = data.wanted ?? [];
-      }
-    } catch {
-      /* fall through to static cards */
-    }
-
-    const { cards, showMore } = buildCards(listings, wanted);
-    grid.innerHTML = cards.join('');
-    if (more) more.classList.toggle('hidden', !showMore);
-  }
-
-  loadMarketNow();
-  document.addEventListener('astro:page-load', loadMarketNow);
-</script>
-
-<style>
-  .market-skeleton {
-    background-image: linear-gradient(
-      90deg,
-      var(--cream) 0%,
-      color-mix(in srgb, var(--cream) 70%, var(--line)) 50%,
-      var(--cream) 100%
-    );
+  /* 読み込み中 */
+  .market-card.is-skeleton .market-card-media,
+  .market-card.is-skeleton .sk {
+    background: linear-gradient(90deg, var(--mist) 0%, var(--porcelain) 50%, var(--mist) 100%);
     background-size: 200% 100%;
-    animation: market-shimmer 1.4s ease-in-out infinite;
+    animation: cm-shimmer 1.4s ease-in-out infinite;
   }
-
-  @keyframes market-shimmer {
+  .sk {
+    display: block;
+    border-radius: 4px;
+  }
+  .sk-tag {
+    width: 52px;
+    height: 20px;
+  }
+  .sk-title {
+    width: 80%;
+    height: 20px;
+  }
+  .sk-sub {
+    width: 50%;
+    height: 14px;
+  }
+  .sk-price {
+    width: 40%;
+    height: 22px;
+    margin-top: 14px;
+  }
+  @keyframes cm-shimmer {
     0% {
       background-position: 100% 0;
     }
@@ -215,9 +196,193 @@ const { recentDoneCases } = Astro.props;
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .market-skeleton {
-      animation: none;
+  .market-now-note {
+    margin-top: 16px;
+    font-size: 12px;
+    color: var(--ink-mute);
+  }
+
+  @media (max-width: 1023px) {
+    .market-now-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 639px) {
+    .market-now {
+      padding: 52px 0;
+    }
+    .market-now-inner {
+      padding: 0 16px;
+    }
+    .market-now-grid {
+      gap: 12px;
+    }
+    .market-card-body {
+      padding: 12px;
+    }
+    .market-card-title {
+      font-size: 15px;
+    }
+    .market-card-price {
+      font-size: 16px;
     }
   }
 </style>
+
+<script>
+  import { bindEquipmentPhotos, equipmentPhotoHtml, escapeHtml } from '~/lib/device-art-html';
+  import type { DoneCasePreview } from '~/lib/home-page';
+  import { actualListingImages } from '~/lib/legacy-placeholder-images';
+
+  type ListingImage = { storage_path: string; is_cover?: boolean; sort_order?: number };
+  type Listing = {
+    id: string;
+    category_slug?: string | null;
+    maker?: string | null;
+    model?: string | null;
+    manufacture_year?: number | null;
+    asking_price?: number | null;
+    asking_price_max?: number | null;
+    location_prefecture?: string | null;
+    listing_kind?: string | null;
+    categories?: { name?: string } | null;
+    listing_images?: ListingImage[] | null;
+  };
+  type Wanted = {
+    id: string;
+    category_slug?: string | null;
+    maker?: string | null;
+    model?: string | null;
+    budget?: number | null;
+    area_prefecture?: string | null;
+    listing_kind_pref?: string | null;
+    categories?: { name?: string } | null;
+  };
+
+  const yen = (n: number) => `${Number(n).toLocaleString('ja-JP')}`;
+  function price(min?: number | null, max?: number | null) {
+    if (min == null) return '応相談';
+    const lo = yen(min);
+    if (max == null || Number(max) === Number(min)) return `${lo}<small>円</small>`;
+    return `${lo}<small>〜</small>${yen(max)}<small>円</small>`;
+  }
+  const month = (ym: string) => {
+    if (!ym || ym.length < 7) return ym;
+    const [y, m] = ym.split('-');
+    return `${y}年${Number(m)}月成約`;
+  };
+
+  function listingCard(item: Listing, supabaseUrl: string) {
+    const images = actualListingImages(item.listing_images).slice().sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    const cover = images.find((img) => img.is_cover) ?? images[0];
+    const src = cover && supabaseUrl ? `${supabaseUrl}/storage/v1/object/public/listing-images/${cover.storage_path}` : null;
+    const media = equipmentPhotoHtml({
+      src,
+      alt: `${item.maker ?? ''} ${item.model ?? ''}`.trim(),
+      category: item.category_slug,
+      kind: item.listing_kind,
+      maker: item.maker,
+      model: item.model,
+      year: item.manufacture_year,
+      plate: false,
+    });
+    return `<a class="market-card" href="/cases/${escapeHtml(item.id)}?type=listing">
+      <div class="market-card-media">${media}</div>
+      <div class="market-card-body">
+        <span><span class="cm-tag-sell">売りたい</span></span>
+        <h3 class="market-card-title">${escapeHtml(item.model ?? '')}</h3>
+        <p class="market-card-sub">${escapeHtml([item.maker, item.categories?.name].filter(Boolean).join('／'))}</p>
+        <p class="market-card-price">${price(item.asking_price, item.asking_price_max)}</p>
+        <p class="market-card-meta"><span>${escapeHtml(item.location_prefecture ?? '')}</span><span class="num">${item.manufacture_year ? `${item.manufacture_year}年製` : ''}</span></p>
+      </div>
+    </a>`;
+  }
+
+  function wantedCard(item: Wanted) {
+    const media = equipmentPhotoHtml({
+      category: item.category_slug,
+      kind: item.listing_kind_pref,
+      maker: item.maker,
+      model: item.model ?? item.categories?.name,
+      status: '購入希望',
+      plate: false,
+    });
+    return `<a class="market-card" href="/cases/${escapeHtml(item.id)}?type=wanted">
+      <div class="market-card-media">${media}</div>
+      <div class="market-card-body">
+        <span><span class="cm-tag-buy">買いたい</span></span>
+        <h3 class="market-card-title">${escapeHtml(item.model ?? item.categories?.name ?? '機種の指定なし')}</h3>
+        <p class="market-card-sub">${escapeHtml([item.maker, item.categories?.name].filter(Boolean).join('／'))}</p>
+        <p class="market-card-price">${item.budget != null ? `${yen(item.budget)}<small>円まで</small>` : '予算は応相談'}</p>
+        <p class="market-card-meta"><span>${escapeHtml(item.area_prefecture ?? 'エリア指定なし')}</span><span></span></p>
+      </div>
+    </a>`;
+  }
+
+  function doneCard(item: DoneCasePreview) {
+    const media = equipmentPhotoHtml({
+      category: item.category,
+      maker: item.manufacturer,
+      model: item.model,
+      status: '成約',
+      plate: false,
+    });
+    return `<a class="market-card" href="/cases/${escapeHtml(item.slug)}">
+      <div class="market-card-media">${media}</div>
+      <div class="market-card-body">
+        <span><span class="cm-tag-done">成約</span></span>
+        <h3 class="market-card-title">${escapeHtml(item.model)}</h3>
+        <p class="market-card-sub">${escapeHtml(`${item.manufacturer}／${item.categoryLabel}`)}</p>
+        <p class="market-card-price num">${escapeHtml(item.priceRange)}</p>
+        <p class="market-card-meta"><span>${escapeHtml(month(item.transactionDate))}</span><span></span></p>
+      </div>
+    </a>`;
+  }
+
+  const inviteCard = () => `<div class="market-card is-invite">
+      <p><strong>探している機種がありますか？</strong>機種と予算を登録すると、該当する機器を持つ売り手から提案が届きます。</p>
+      <a href="/auth/register?trade_side=buy" class="cm-btn-secondary cm-btn-sm">購入希望を登録する</a>
+    </div>`;
+
+  async function loadMarketNow() {
+    const section = document.querySelector<HTMLElement>('[data-market-now]');
+    const grid = section?.querySelector<HTMLElement>('[data-market-now-grid]');
+    if (!section || !grid || grid.dataset.loaded) return;
+    grid.dataset.loaded = 'true';
+
+    const supabaseUrl = section.dataset.supabaseUrl ?? '';
+    let done: DoneCasePreview[] = [];
+    try {
+      done = JSON.parse(section.dataset.doneCases ?? '[]');
+    } catch {
+      done = [];
+    }
+
+    let listings: Listing[] = [];
+    let wanted: Wanted[] = [];
+    try {
+      const res = await fetch('/api/market/recent');
+      if (res.ok) {
+        const data = await res.json();
+        listings = data.listings ?? [];
+        wanted = data.wanted ?? [];
+      }
+    } catch {
+      /* 取得できない場合は成約事例と案内で埋める */
+    }
+
+    const cards: string[] = listings.slice(0, 4).map((item) => listingCard(item, supabaseUrl));
+    const wantedQueue = [...wanted];
+    const doneQueue = [...done];
+    while (cards.length < 3 && wantedQueue.length) cards.push(wantedCard(wantedQueue.shift()!));
+    while (cards.length < 3 && doneQueue.length) cards.push(doneCard(doneQueue.shift()!));
+    if (cards.length < 4) cards.push(inviteCard());
+
+    grid.innerHTML = cards.slice(0, 4).join('');
+    grid.setAttribute('aria-busy', 'false');
+    bindEquipmentPhotos(grid);
+  }
+
+  loadMarketNow();
+  document.addEventListener('astro:page-load', loadMarketNow);
+</script>

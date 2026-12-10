@@ -1,4 +1,17 @@
 ---
+/**
+ * ログイン後（マイページ）の枠組み。
+ * PC（1024px 以上）：左に縦のサイドナビ、右に本文。SP・タブレット：上部に横スクロールのタブ。
+ * 本文上部に h1（title）と補足（subtitle）、右に actions スロット。
+ *
+ * このファイルのグローバルスタイル（is:global）に、マイページ全体で共有する部品を置いている。
+ *   - .acct-status[data-status]   … 投稿ステータスのタグ（draft / pending_review / published / reserved / closed / rejected）
+ *   - .acct-notice（--ok / --info / --danger） … ページ上部のお知らせ・エラー
+ *   - .acct-form-*                … 入力フォームの型（セクション・項目・補足・エラー・写真・送信バー・右の確認パネル）
+ *   - .acct-photo-*               … 写真の選択・並べ替えのタイル
+ *   - .acct-empty                 … 空状態
+ */
+import { Icon } from 'astro-icon/components';
 import Layout from '~/layouts/PageLayout.astro';
 import AccountNav from '~/components/account/AccountNav.astro';
 import type { MetaData } from '~/types';
@@ -9,41 +22,801 @@ interface Props {
   subtitle?: string;
   maxWidth?: 'lg' | '2xl' | '3xl' | '4xl' | '5xl';
   showNav?: boolean;
+  /** 見出しの上に出す戻りリンク（例：{ href: '/account/listings', label: '売りたい一覧' }） */
+  back?: { href: string; label: string };
 }
 
-const { metadata, title, subtitle, maxWidth = '5xl', showNav = true } = Astro.props;
-
-const widthClass = {
-  lg: 'max-w-lg',
-  '2xl': 'max-w-2xl',
-  '3xl': 'max-w-3xl',
-  '4xl': 'max-w-4xl',
-  '5xl': 'max-w-content',
-}[maxWidth];
+const { metadata, title, subtitle, maxWidth = '5xl', showNav = true, back } = Astro.props;
+const hasActions = Astro.slots.has('actions');
 ---
 
 <Layout metadata={{ ...metadata, showConsultBlock: false }}>
-  <section class="py-6 md:py-8 bg-cream min-h-[60vh]">
-    {
-      showNav && (
-        <div class="max-w-content mx-auto px-4 sm:px-6">
-          <AccountNav />
+  <section class:list={['acct', { 'acct--solo': !showNav }]}>
+    <div class="acct-shell">
+      {showNav && <AccountNav />}
+      <div class="acct-main">
+        <div class:list={['acct-body', `acct-w-${maxWidth}`]}>
+          {
+            back && (
+              <a href={back.href} class="acct-back">
+                <Icon name="tabler:chevron-left" aria-hidden="true" />
+                <span>{back.label}</span>
+              </a>
+            )
+          }
+          {
+            title && (
+              <header class="acct-head">
+                <div class="acct-head-text">
+                  <h1 class="acct-title">{title}</h1>
+                  {subtitle && <p class="acct-subtitle">{subtitle}</p>}
+                </div>
+                {hasActions && (
+                  <div class="acct-head-actions">
+                    <slot name="actions" />
+                  </div>
+                )}
+              </header>
+            )
+          }
+          <slot />
         </div>
-      )
-    }
-    <div class={`${widthClass} mx-auto px-4 sm:px-6`}>
-      {
-        title && (
-          <header class="mb-8 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 class="cm-heading text-2xl md:text-3xl font-bold">{title}</h1>
-              {subtitle && <p class="mt-2 text-sm text-plum-soft">{subtitle}</p>}
-            </div>
-            <slot name="actions" />
-          </header>
-        )
-      }
-      <slot />
+      </div>
     </div>
   </section>
 </Layout>
+
+<style is:global>
+  /* ==========================================================================
+     枠組み
+     ========================================================================== */
+  .acct {
+    min-height: 60vh;
+    padding: 32px 0 96px;
+    background: var(--porcelain);
+  }
+  .acct-shell {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  .acct--solo .acct-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .acct--solo .acct-body {
+    margin-inline: auto;
+  }
+  .acct-main {
+    min-width: 0;
+  }
+  .acct-body {
+    width: 100%;
+  }
+  .acct-w-lg {
+    max-width: 32rem;
+  }
+  .acct-w-2xl {
+    max-width: 42rem;
+  }
+  .acct-w-3xl {
+    max-width: 48rem;
+  }
+  .acct-w-4xl {
+    max-width: 56rem;
+  }
+
+  .acct-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    margin: -4px 0 8px -4px;
+    padding-right: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    border-radius: var(--radius-xs);
+  }
+  .acct-back:hover {
+    color: var(--ink);
+  }
+  .acct-back svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .acct-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-bottom: 28px;
+  }
+  .acct-head-text {
+    min-width: 0;
+    flex: 1 1 320px;
+  }
+  .acct-title {
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.01em;
+    color: var(--ink);
+  }
+  .acct-subtitle {
+    margin-top: 6px;
+    max-width: 44em;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+  .acct-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .acct-head-actions:empty {
+    display: none;
+  }
+
+  @media (max-width: 1023px) {
+    .acct {
+      padding-top: 0;
+      padding-bottom: 72px;
+    }
+    .acct-shell {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+      padding: 0;
+    }
+    .acct-main {
+      padding: 24px 24px 0;
+    }
+    .acct--solo .acct-main {
+      padding-top: 32px;
+    }
+  }
+  @media (max-width: 639px) {
+    .acct-main {
+      padding: 20px 16px 0;
+    }
+    .acct-head {
+      margin-bottom: 20px;
+    }
+    .acct-title {
+      font-size: 24px;
+    }
+    .acct-head-actions {
+      width: 100%;
+    }
+    .acct-head-actions > :is(a, button) {
+      flex: 1 1 auto;
+    }
+  }
+
+  /* ==========================================================================
+     共有部品：ステータスタグ
+     <span class="acct-status" data-status={status}>{POST_STATUS_LABELS[status]}</span>
+     公開中=ミント／審査中=アンバー／差し戻し=エラー色／保留=枠／下書き・終了=ニュートラル
+     ========================================================================== */
+  .acct-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: var(--radius-xs);
+    background: var(--mist);
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .acct-status::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+  .acct-status[data-status='published'] {
+    background: var(--mint-bg);
+    color: var(--mint-ink);
+  }
+  .acct-status[data-status='pending_review'] {
+    background: var(--amber-bg);
+    color: var(--amber-ink);
+  }
+  .acct-status[data-status='rejected'] {
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+  }
+  .acct-status[data-status='reserved'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+  }
+
+  /* ==========================================================================
+     共有部品：お知らせ（ページ上部）
+     ========================================================================== */
+  .acct-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--ink);
+  }
+  .acct-notice > svg {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+  .acct-notice--ok {
+    border-color: transparent;
+    background: var(--mint-bg);
+  }
+  .acct-notice--ok > svg {
+    color: var(--mint-ink);
+  }
+  .acct-notice--info > svg {
+    color: var(--ink-soft);
+  }
+  .acct-notice--danger {
+    border-color: transparent;
+    background: var(--color-danger-bg);
+    color: var(--color-danger);
+  }
+
+  /* ==========================================================================
+     共有部品：空状態
+     ========================================================================== */
+  .acct-empty {
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    padding: 28px 24px;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .acct-empty-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .acct-empty p {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+
+  /* ==========================================================================
+     共有部品：フォームの型（売りたい・買いたいの登録／編集）
+     <div class="acct-form-layout">
+       <div class="acct-form-col">
+         <form class="acct-form">
+           <section class="acct-form-section">
+             <header class="acct-form-section-head">
+               <h2 class="acct-form-section-title">…</h2>
+               <p class="acct-form-section-lead">…</p>
+             </header>
+             <div class="acct-form-fields">
+               <div class="acct-field">
+                 <label class="cm-label" for="…">項目名<span class="acct-req">必須</span></label>
+                 <input class="cm-input" id="…" />
+                 <p class="acct-help">補足</p>
+                 <p class="acct-error">エラー</p>
+               </div>
+               <div class="acct-field-row">（2 列。SP で 1 列）…</div>
+             </div>
+           </section>
+           <div class="acct-submitbar">…</div>
+         </form>
+       </div>
+       <aside class="acct-form-aside">…</aside>
+     </div>
+     ※ JS で hidden を付け外しする要素には display を指定しない（.hidden より優先されてしまうため）。
+     ========================================================================== */
+  .acct-form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) minmax(240px, 280px);
+    gap: 32px;
+    align-items: start;
+  }
+  .acct-form-col {
+    min-width: 0;
+    display: grid;
+    gap: 16px;
+  }
+  .acct-form {
+    display: grid;
+    gap: 16px;
+  }
+  .acct-form-section {
+    padding: 24px 28px 28px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .acct-form-section-head {
+    margin-bottom: 20px;
+  }
+  .acct-form-section-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .acct-form-section-num {
+    font-family: var(--font-num);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-mute);
+    font-variant-numeric: tabular-nums;
+  }
+  .acct-form-section-lead {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+  .acct-form-fields {
+    display: grid;
+    gap: 20px;
+  }
+  .acct-field {
+    min-width: 0;
+  }
+  .acct-field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+  }
+  .acct-req,
+  .acct-opt {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 0 6px;
+    border-radius: var(--radius-xs);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.7;
+    vertical-align: 1px;
+  }
+  .acct-req {
+    background: var(--beam-tint);
+    color: var(--beam-deep);
+  }
+  .acct-opt {
+    background: var(--mist);
+    color: var(--ink-soft);
+    font-weight: 500;
+  }
+  .acct-help {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .acct-error {
+    margin-top: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.7;
+    color: var(--color-danger);
+  }
+  .acct-caution {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--ink);
+  }
+  .acct-caution::before {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 50%;
+    background: var(--beam);
+    vertical-align: 2px;
+  }
+  /* 価格の下限〜上限 */
+  .acct-range {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .acct-range-sep {
+    color: var(--ink-mute);
+  }
+  /* 入力の後ろの単位（円・年 など） */
+  .acct-unit {
+    position: relative;
+  }
+  .acct-unit > .cm-input {
+    padding-right: 40px;
+  }
+  .acct-unit::after {
+    content: attr(data-unit);
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    color: var(--ink-mute);
+    pointer-events: none;
+  }
+  /* チェックボックス（JS で hidden を付け外しする場合があるので display は :not(.hidden) のときだけ） */
+  .acct-check:not(.hidden) {
+    display: flex;
+  }
+  .acct-check {
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    font-size: 14px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  /* 条件で現れる入れ子の入力群（消耗品など） */
+  .acct-subpanel {
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--porcelain);
+  }
+  .acct-subpanel-title {
+    margin-bottom: 16px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .acct-subpanel .cm-input,
+  .acct-subpanel select {
+    background-color: var(--surface);
+  }
+  .acct-readout {
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+
+  /* 送信バー：フォームの下端に固定（sticky）。SP では下部バー（約64px）の上に出す */
+  .acct-submitbar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 14px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: rgb(255 255 255 / 0.96);
+    box-shadow: 0 -10px 30px rgb(15 42 48 / 0.08);
+  }
+  @supports (backdrop-filter: blur(1px)) {
+    .acct-submitbar {
+      background: rgb(255 255 255 / 0.86);
+      -webkit-backdrop-filter: saturate(1.4) blur(14px);
+      backdrop-filter: saturate(1.4) blur(14px);
+    }
+  }
+  .acct-submitbar-msg {
+    min-width: 0;
+    flex: 1 1 240px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .acct-submitbar-msg > * + * {
+    margin-top: 2px;
+  }
+  .acct-submitbar-hint {
+    font-size: 13px;
+  }
+  /* 保存中・エラーの表示。JS が hidden / text-danger を付け外しするので、色は :where で弱く指定する */
+  :where(.acct-submitbar-status) {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .acct-submitbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-left: auto;
+  }
+  @media (max-width: 1023px) {
+    .acct-submitbar {
+      bottom: calc(68px + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* 右の確認パネル（PC で追従） */
+  .acct-form-aside {
+    position: sticky;
+    top: calc(var(--header-h) + 24px);
+    display: grid;
+    gap: 12px;
+  }
+  .acct-aside-card {
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .acct-aside-title {
+    margin-bottom: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .acct-aside-list {
+    display: grid;
+    gap: 14px;
+  }
+  .acct-aside-list li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .acct-aside-list li > svg {
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    color: var(--mint-ink);
+  }
+  .acct-aside-list strong {
+    display: block;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .acct-aside-note {
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+  .acct-aside-note a {
+    color: var(--beam-deep);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @media (max-width: 1199px) {
+    .acct-form-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .acct-form-aside {
+      position: static;
+    }
+  }
+  @media (max-width: 639px) {
+    .acct-form-section {
+      padding: 20px 16px 24px;
+      border-radius: var(--radius-md);
+    }
+    .acct-field-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .acct-subpanel {
+      padding: 16px 14px;
+    }
+    .acct-submitbar {
+      padding: 12px;
+      border-radius: var(--radius-md);
+    }
+    .acct-submitbar-hint {
+      display: none;
+    }
+    /* 表示する文言がないときは、メッセージ欄ごと詰める */
+    .acct-submitbar-msg:not(:has(> :not(.hidden, .acct-submitbar-hint))) {
+      display: none;
+    }
+    .acct-submitbar-actions {
+      width: 100%;
+    }
+    .acct-submitbar-actions > * {
+      flex: 1 1 0;
+      padding-inline: 12px;
+    }
+  }
+
+  /* ==========================================================================
+     共有部品：写真の選択・並べ替え
+     .acct-photo-grid の中に .acct-photo（タイル）と .acct-photo-add（追加ボタン）を並べる。
+     追加ボタンだけのとき（写真 0 枚）は全幅の大きなドロップ領域になる。
+     ========================================================================== */
+  .acct-photo-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    border-radius: var(--radius-md);
+    transition: box-shadow var(--dur-fast) ease;
+  }
+  .acct-photo-grid.is-dragover {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 4px var(--beam);
+  }
+  .acct-photo {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--porcelain);
+  }
+  .acct-photo > img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .acct-photo-cover {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    padding: 1px 8px;
+    border-radius: var(--radius-xs);
+    background: var(--ink);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.7;
+  }
+  .acct-photo-remove {
+    position: absolute;
+    right: 6px;
+    top: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: rgb(15 42 48 / 0.72);
+    color: #fff;
+    transition: background-color var(--dur-fast) ease;
+  }
+  .acct-photo-remove:hover {
+    background: var(--ink);
+  }
+  .acct-photo-remove svg,
+  .acct-photo-tools svg {
+    width: 16px;
+    height: 16px;
+  }
+  .acct-photo-tools {
+    position: absolute;
+    inset: auto 0 0 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    background: rgb(255 255 255 / 0.92);
+    border-top: 1px solid var(--line);
+  }
+  .acct-photo-tools button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 6px;
+    border-radius: var(--radius-xs);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    transition:
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease;
+  }
+  .acct-photo-tools button:hover {
+    background: var(--mist);
+    color: var(--ink);
+  }
+  .acct-photo-tools button[hidden] {
+    display: none;
+  }
+  .acct-photo-tools button:disabled {
+    opacity: 0.35;
+    background: none;
+    cursor: default;
+  }
+  .acct-photo-tools .is-grow {
+    margin-right: auto;
+  }
+  .acct-photo-add {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    aspect-ratio: 1 / 1;
+    padding: 12px;
+    border: 1.5px dashed var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--ink-soft);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.6;
+    text-align: center;
+    transition:
+      border-color var(--dur-fast) ease,
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease;
+  }
+  .acct-photo-add:hover,
+  .acct-photo-grid.is-dragover .acct-photo-add {
+    border-color: var(--beam);
+    background: var(--beam-tint);
+    color: var(--beam-deep);
+  }
+  .acct-photo-add svg {
+    width: 24px;
+    height: 24px;
+  }
+  .acct-photo-add-sub {
+    display: none;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-mute);
+  }
+  /* 写真 0 枚：全幅の大きなドロップ領域 */
+  .acct-photo-add:only-child {
+    grid-column: 1 / -1;
+    aspect-ratio: auto;
+    min-height: 200px;
+    gap: 8px;
+    background: var(--porcelain);
+    font-size: 15px;
+  }
+  .acct-photo-add:only-child svg {
+    width: 32px;
+    height: 32px;
+    color: var(--beam);
+  }
+  .acct-photo-add:only-child .acct-photo-add-sub {
+    display: block;
+  }
+  @media (max-width: 639px) {
+    .acct-photo-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .acct-photo-add:only-child {
+      min-height: 168px;
+    }
+  }
+</style>

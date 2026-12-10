@@ -10,83 +10,91 @@ interface Props {
 const { relatedListingId, relatedWantedId, defaultTopic = 'sell' } = Astro.props;
 ---
 
-<form id="consult-form" class="space-y-5">
-  <div>
-    <label class="block text-sm font-medium text-text mb-2">相談種別</label>
-    <div class="flex flex-wrap gap-3">
+<form id="consult-form" class="consult-form">
+  <fieldset>
+    <legend class="cm-label">相談の種類</legend>
+    <div class="consult-topics">
       {
         [
           { value: 'sell', label: '出品（売りたい）' },
           { value: 'buy', label: '購入（買いたい）' },
           { value: 'other', label: 'その他' },
         ].map(({ value, label }) => (
-          <label class="inline-flex items-center gap-2 text-sm">
-            <input type="radio" name="topic" value={value} checked={defaultTopic === value} class="text-brand-600" />
-            {label}
+          <label class="consult-topic">
+            <input type="radio" name="topic" value={value} checked={defaultTopic === value} />
+            <span>{label}</span>
           </label>
         ))
       }
     </div>
-  </div>
+  </fieldset>
 
   <div>
-    <label for="body" class="block text-sm font-medium text-text mb-1">相談内容 <span class="text-buy">*</span></label>
+    <label for="body" class="cm-label">相談内容<span class="consult-required">必須</span></label>
     <textarea
       id="body"
       name="body"
       required
       rows="5"
-      class="w-full rounded-xl border border-border px-3 py-2 text-sm"
-      placeholder="例: ジェントルマックスプロの売却相談 / ソプラノ用チップ3個の購入希望、時期、予算など（匿名相談OK）"
-    ></textarea>
+      class="cm-input consult-textarea"
+      aria-describedby="consult-body-hint"
+      placeholder="例：ジェントルマックスプロを売却したい／ソプラノ用チップを3個探している、など"></textarea>
+    <p id="consult-body-hint" class="consult-hint">
+      <span class="nb">時期や予算など、</span><span class="nb">分かる範囲で書いてください。</span><span class="nb"
+        >匿名でも相談できます。</span
+      >
+    </p>
   </div>
 
-  <div class="grid gap-4 sm:grid-cols-2">
+  <div class="consult-pair">
     <div>
-      <label for="contact_name" class="block text-sm font-medium text-text mb-1">お名前（任意）</label>
-      <input
-        id="contact_name"
-        name="contact_name"
-        type="text"
-        class="w-full rounded-xl border border-border px-3 py-2 text-sm"
-      />
+      <label for="contact_name" class="cm-label">お名前（任意）</label>
+      <input id="contact_name" name="contact_name" type="text" autocomplete="name" class="cm-input" />
     </div>
     <div>
-      <label for="contact_email" class="block text-sm font-medium text-text mb-1">返信先メール</label>
+      <label for="contact_email" class="cm-label">返信先メール</label>
       <input
         id="contact_email"
         name="contact_email"
         type="email"
-        class="w-full rounded-xl border border-border px-3 py-2 text-sm"
+        autocomplete="email"
+        class="cm-input"
+        aria-describedby="consult-contact-hint"
       />
     </div>
   </div>
 
   <div>
-    <label for="contact_phone" class="block text-sm font-medium text-text mb-1">返信先電話</label>
+    <label for="contact_phone" class="cm-label">返信先電話</label>
     <input
       id="contact_phone"
       name="contact_phone"
       type="tel"
-      class="w-full rounded-xl border border-border px-3 py-2 text-sm"
+      autocomplete="tel"
+      class="cm-input"
+      aria-describedby="consult-contact-hint"
     />
   </div>
 
   {relatedListingId && <input type="hidden" name="related_listing_id" value={relatedListingId} />}
   {relatedWantedId && <input type="hidden" name="related_wanted_id" value={relatedWantedId} />}
 
-  <p class="text-sm text-text-muted">
-    返信先のメールか電話を入力してください。会員の方は登録メールも利用できます。連絡先は一般公開されません。
+  <p id="consult-contact-hint" class="consult-note">
+    <span class="nb">返信先のメールか電話を入力してください。</span><span class="nb"
+      >会員の方は登録メールも利用できます。</span
+    ><span class="nb">連絡先は一般公開されません。</span>
   </p>
-  <button type="submit" class="btn-market-primary w-full sm:w-auto">送信する</button>
-  <p id="consult-status" class="text-sm text-text-muted hidden"></p>
+  <div class="consult-submit">
+    <button type="submit" class="cm-btn-primary">相談を送る</button>
+    <p id="consult-status" class="consult-status text-sm text-text-muted hidden" role="status" aria-live="polite"></p>
+  </div>
 </form>
 
-<div class="mt-8 rounded-xl border border-border bg-surface-muted p-5">
-  <p class="text-sm font-medium text-text">LINEでもご相談いただけます</p>
-  <div class="mt-3">
-    <LineConsultButton />
-  </div>
+<div class="consult-line">
+  <p>
+    <span class="nb">文章にしにくい場合は、</span><span class="nb">LINEでも相談できます。</span>
+  </p>
+  <LineConsultButton class="cm-btn-sm" />
 </div>
 
 <script>
@@ -126,7 +134,117 @@ const { relatedListingId, relatedWantedId, defaultTopic = 'sell' } = Astro.props
 </script>
 
 <style>
-  .btn-market-primary {
-    @apply inline-flex items-center justify-center rounded-full bg-rose px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-rose-deep transition;
+  .consult-form {
+    display: grid;
+    gap: 22px;
+    /* 相談ハブのカードを押したときのスクロール先。見出し「相談フォーム」まで見えるように余白を取る */
+    scroll-margin-top: calc(var(--header-h) + 88px);
+  }
+  .consult-form fieldset {
+    min-width: 0;
+  }
+  .consult-topics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 2px;
+  }
+  .consult-topic {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    transition:
+      border-color var(--dur-fast) ease,
+      background-color var(--dur-fast) ease,
+      box-shadow var(--dur-fast) ease;
+  }
+  .consult-topic:hover {
+    border-color: var(--ink-soft);
+  }
+  .consult-topic:has(input:checked) {
+    border-color: var(--ink);
+    background: var(--mist);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .consult-topic:focus-within {
+    outline: 2px solid var(--beam);
+    outline-offset: 2px;
+  }
+  .consult-topic input {
+    flex-shrink: 0;
+    accent-color: var(--ink);
+  }
+  .consult-required {
+    margin-left: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--beam-deep);
+  }
+  .consult-textarea {
+    min-height: 140px;
+    line-height: 1.7;
+  }
+  .consult-hint {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+  }
+  .consult-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+  }
+  .consult-note {
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--porcelain);
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--ink-soft);
+  }
+  .consult-submit {
+    display: grid;
+    gap: 10px;
+  }
+  .consult-submit .cm-btn-primary {
+    width: 100%;
+  }
+  .consult-status:not(.hidden) {
+    font-weight: 700;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .consult-status.text-red-600 {
+    color: var(--color-danger);
+  }
+  .consult-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+  @media (max-width: 639px) {
+    .consult-topics {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .consult-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 </style>

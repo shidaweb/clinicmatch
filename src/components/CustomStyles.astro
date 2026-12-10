@@ -1,65 +1,36 @@
 ---
-import '@fontsource/noto-sans-jp/400.css';
-import '@fontsource/noto-sans-jp/500.css';
-import '@fontsource/noto-sans-jp/700.css';
-
-// 'DM Sans'
-// Nunito
-// Dosis
-// Outfit
-// Roboto
-// Literata
-// 'IBM Plex Sans'
-// Karla
-// Poppins
-// 'Fira Sans'
-// 'Libre Franklin'
-// Inconsolata
-// Raleway
-// Oswald
-// 'Space Grotesk'
-// Urbanist
+// 書体は Layout.astro の Google Fonts <link> で読み込む（Zen Kaku Gothic New / Archivo）。
+// 和文・本文・見出し：Zen Kaku Gothic New ／ 数字・型番・波長：Archivo（--font-num）
 ---
 
 <style is:inline>
   :root {
-    --aw-font-sans: 'Noto Sans JP', ui-sans-serif, system-ui, sans-serif;
-    --aw-font-serif: 'Shippori Mincho', 'Noto Serif JP', ui-serif, serif;
-    --aw-font-heading: 'Shippori Mincho', 'Noto Serif JP', ui-serif, serif;
+    --aw-font-sans: 'Zen Kaku Gothic New', 'Noto Sans JP', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', system-ui, sans-serif;
+    --aw-font-serif: 'Zen Kaku Gothic New', 'Noto Sans JP', system-ui, sans-serif;
+    --aw-font-heading: 'Zen Kaku Gothic New', 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif;
 
-    --aw-color-primary: rgb(201 139 151);
-    --aw-color-secondary: rgb(168 106 119);
-    --aw-color-accent: rgb(143 169 155);
+    --aw-color-primary: rgb(219 58 95);
+    --aw-color-secondary: rgb(184 38 74);
+    --aw-color-accent: rgb(30 106 85);
 
-    --aw-color-text-heading: rgb(70 52 58);
-    --aw-color-text-default: rgb(70 52 58);
-    --aw-color-text-muted: rgb(122 92 99 / 85%);
-    --aw-color-bg-page: #fbf5f1;
+    --aw-color-text-heading: rgb(15 42 48);
+    --aw-color-text-default: rgb(15 42 48);
+    --aw-color-text-muted: rgb(74 97 104);
+    --aw-color-bg-page: #f3f5f4;
 
-    --aw-color-bg-page-dark: rgb(70 52 58);
-
-    ::selection {
-      background-color: rgb(244 220 226);
-    }
+    --aw-color-bg-page-dark: rgb(15 42 48);
   }
 
+  ::selection {
+    background-color: rgb(253 231 236);
+    color: rgb(15 42 48);
+  }
+
+  /* ブランドは固定配色（ダークモードは持たない）。.dark が付いても同じ配色を保つ。 */
   .dark {
-    --aw-font-sans: 'Noto Sans JP', ui-sans-serif, system-ui, sans-serif;
-    --aw-font-serif: 'Shippori Mincho', 'Noto Serif JP', ui-serif, serif;
-    --aw-font-heading: 'Shippori Mincho', 'Noto Serif JP', ui-serif, serif;
-
-    --aw-color-primary: rgb(201 139 151);
-    --aw-color-secondary: rgb(168 106 119);
-    --aw-color-accent: rgb(143 169 155);
-
-    --aw-color-text-heading: rgb(251 245 241);
-    --aw-color-text-default: rgb(251 245 241);
-    --aw-color-text-muted: rgb(251 245 241 / 70%);
-    --aw-color-bg-page: rgb(70 52 58);
-
-    ::selection {
-      background-color: rgb(168 106 119 / 35%);
-      color: rgb(251 245 241);
-    }
+    --aw-color-text-heading: rgb(15 42 48);
+    --aw-color-text-default: rgb(15 42 48);
+    --aw-color-text-muted: rgb(74 97 104);
+    --aw-color-bg-page: #f3f5f4;
   }
 </style>

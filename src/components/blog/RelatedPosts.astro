@@ -19,11 +19,10 @@ const relatedPosts = post.tags ? await getRelatedPosts(post, 4) : [];
   APP_BLOG.isRelatedPostsEnabled ? (
     <BlogHighlightedPosts
       classes={{
-        container:
-          'pt-0 lg:pt-0 md:pt-0 intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade',
+        container: 'px-0 md:px-0 pt-0 md:pt-0 lg:pt-0 pb-0 md:pb-0 lg:pb-0',
       }}
       title="関連記事を読む"
-      linkText="全ての記事を見る"
+      linkText="すべての記事を見る"
       linkUrl={getBlogPermalink()}
       postIds={relatedPosts.map((post) => post.id)}
     />

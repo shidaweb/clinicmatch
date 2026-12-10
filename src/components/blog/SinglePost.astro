@@ -18,26 +18,21 @@ export interface Props {
 const { post, url } = Astro.props;
 ---
 
-<section class="py-8 sm:py-16 lg:py-20 mx-auto bg-cream">
+<section class="mx-auto bg-porcelain pb-4 pt-6 sm:pt-8">
   <article>
-    <header
-      class={post.image
-        ? 'intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade'
-        : 'intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade'}
-    >
-      <div class="flex justify-between flex-col sm:flex-row max-w-3xl mx-auto mt-0 mb-2 px-4 sm:px-6 sm:items-center">
-        <p class="text-sm text-plum-soft">
-          <Icon name="tabler:clock" class="w-4 h-4 inline-block -mt-0.5 text-plum-soft" />
-          <time datetime={post.publishDate.toISOString()} class="inline-block">
-            公開: {getFormattedDate(post.publishDate)}
+    <header>
+      <div class="mx-auto max-w-3xl px-4 sm:px-6">
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-mute">
+          <time datetime={post.publishDate.toISOString()} class="inline-flex items-center gap-1">
+            <Icon name="tabler:clock" class="h-4 w-4" aria-hidden="true" />
+            公開 <span class="num">{getFormattedDate(post.publishDate)}</span>
           </time>
           {
             post.updateDate && post.updateDate.valueOf() !== post.publishDate.valueOf() && (
               <>
-                {' '}
-                ·{' '}
-                <time datetime={post.updateDate.toISOString()} class="inline-block">
-                  最終更新: {getFormattedDate(post.updateDate)}
+                <span aria-hidden="true">·</span>
+                <time datetime={post.updateDate.toISOString()}>
+                  更新 <span class="num">{getFormattedDate(post.updateDate)}</span>
                 </time>
               </>
             )
@@ -45,18 +40,22 @@ const { post, url } = Astro.props;
           {
             post.author && (
               <>
-                {' '}
-                · <Icon name="tabler:user" class="w-4 h-4 inline-block -mt-0.5 text-plum-soft" />
-                <span class="inline-block">{post.author}</span>
+                <span aria-hidden="true">·</span>
+                <span class="inline-flex items-center gap-1">
+                  <Icon name="tabler:user" class="h-4 w-4" aria-hidden="true" />
+                  {post.author}
+                </span>
               </>
             )
           }
           {
             post.category && (
               <>
-                {' '}
-                ·{' '}
-                <a class="hover:text-rose hover:underline inline-block text-plum" href={getPermalink(post.category.slug, 'category')}>
+                <span aria-hidden="true">·</span>
+                <a
+                  class="font-bold text-ink-soft underline-offset-4 hover:text-ink hover:underline"
+                  href={getPermalink(post.category.slug, 'category')}
+                >
                   {post.category.title}
                 </a>
               </>
@@ -65,52 +64,51 @@ const { post, url } = Astro.props;
           {
             post.readingTime && (
               <>
-                &nbsp;· <span>{post.readingTime}</span> min read
+                <span aria-hidden="true">·</span>
+                <span>
+                  約<span class="num">{post.readingTime}</span>分で読めます
+                </span>
               </>
             )
           }
         </p>
-      </div>
 
-      <h1
-        class="px-4 sm:px-6 max-w-3xl mx-auto text-4xl md:text-5xl font-bold leading-tighter tracking-tighter font-heading text-plum"
-      >
-        {post.title}
-      </h1>
-      <p
-        class="max-w-3xl mx-auto mt-4 mb-8 px-4 sm:px-6 text-xl md:text-2xl text-plum-soft text-justify"
-      >
-        {post.excerpt}
-      </p>
+        <h1 class="cm-heading mt-3 text-[26px] font-bold leading-[1.45] md:text-[34px]">
+          {post.title}
+        </h1>
+        {post.excerpt && <p class="mt-4 text-[16px] leading-[1.9] text-ink-soft md:text-[17px]">{post.excerpt}</p>}
+      </div>
 
       {
         post.image ? (
-          <Image
-            src={post.image}
-            class="max-w-full lg:max-w-[900px] mx-auto mb-6 rounded-2xl bg-cream"
-            widths={[400, 900]}
-            sizes="(max-width: 900px) 400px, 900px"
-            alt={post.title}
-            width={900}
-            height={506}
-            loading="eager"
-            decoding="async"
-          />
+          <div class="mx-auto mt-8 max-w-[900px] px-4 sm:px-6">
+            <Image
+              src={post.image}
+              class="w-full rounded-[var(--radius-lg)] bg-mist"
+              widths={[400, 900]}
+              sizes="(max-width: 900px) 400px, 900px"
+              alt={post.title}
+              width={900}
+              height={506}
+              loading="eager"
+              decoding="async"
+            />
+          </div>
         ) : (
-          <div class="max-w-3xl mx-auto px-4 sm:px-6">
+          <div class="mx-auto mt-8 max-w-3xl px-4 sm:px-6">
             <div class="border-t border-line" />
           </div>
         )
       }
     </header>
     <div
-      class="mx-auto px-6 sm:px-6 max-w-3xl prose prose-md lg:prose-xl prose-headings:font-heading prose-headings:leading-tighter prose-headings:tracking-tighter prose-headings:font-bold prose-headings:text-plum prose-a:text-rose hover:prose-a:text-rose/80 prose-img:rounded-2xl prose-img:shadow-lg mt-8 prose-headings:scroll-mt-[80px] prose-li:my-0 text-plum"
+      class="prose prose-base mx-auto mt-10 max-w-3xl px-4 text-ink sm:px-6 md:prose-lg prose-headings:scroll-mt-[88px] prose-headings:font-heading prose-headings:font-bold prose-headings:leading-[1.5] prose-headings:tracking-normal prose-headings:text-ink prose-h2:mt-14 prose-h2:border-t prose-h2:border-line prose-h2:pt-8 prose-p:leading-[1.95] prose-p:text-ink prose-a:font-bold prose-a:text-beam-deep prose-a:underline-offset-4 prose-strong:text-ink prose-li:my-1 prose-li:text-ink prose-img:rounded-[var(--radius-md)] prose-hr:border-line prose-th:text-ink prose-td:text-ink"
     >
       <slot />
     </div>
-    <div class="mx-auto px-6 sm:px-6 max-w-3xl mt-8 flex justify-between flex-col sm:flex-row">
-      <PostTags tags={post.tags} class="mr-5 rtl:mr-0 rtl:ml-5" />
-      <SocialShare url={url} text={post.title} class="mt-5 sm:mt-1 align-middle text-plum-soft" />
+    <div class="mx-auto mt-10 flex max-w-3xl flex-col justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6">
+      <PostTags tags={post.tags} />
+      <SocialShare url={url} text={post.title} class="text-ink-soft" />
     </div>
   </article>
 </section>

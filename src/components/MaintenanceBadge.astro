@@ -1,4 +1,5 @@
 ---
+import { Icon } from 'astro-icon/components';
 import { MAINTENANCE_LABELS, TRANSFER_LABELS } from '~/lib/marketplace';
 
 interface Props {
@@ -10,26 +11,41 @@ interface Props {
 const { makerMaintenance, maintenanceTransferable, hasAccessories } = Astro.props;
 ---
 
-<div class="flex flex-wrap gap-2">
+<div class="maintenance-badges">
   {
     makerMaintenance && (
-      <span class="cm-tag-sage">
+      <span class={makerMaintenance === 'yes' ? 'cm-tag-sage' : 'cm-tag-neutral'}>
+        {makerMaintenance === 'yes' && <Icon name="tabler:circle-check" aria-hidden="true" />}
         {MAINTENANCE_LABELS[makerMaintenance] ?? makerMaintenance}
       </span>
     )
   }
   {
     maintenanceTransferable && (
-      <span class="inline-flex rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-medium text-gold" style="background-color: rgb(194 163 107 / 0.15);">
+      <span class={maintenanceTransferable === 'yes' ? 'cm-tag-sage' : 'cm-tag-neutral'}>
+        {maintenanceTransferable === 'yes' && <Icon name="tabler:circle-check" aria-hidden="true" />}
         {TRANSFER_LABELS[maintenanceTransferable] ?? maintenanceTransferable}
       </span>
     )
   }
   {
     hasAccessories != null && (
-      <span class="inline-flex rounded-full bg-cream px-2.5 py-0.5 text-xs font-medium text-plum-soft">
+      <span class={hasAccessories ? 'cm-tag-sage' : 'cm-tag-neutral'}>
+        {hasAccessories && <Icon name="tabler:circle-check" aria-hidden="true" />}
         {hasAccessories ? '付属品あり' : '付属品なし'}
       </span>
     )
   }
 </div>
+
+<style>
+  .maintenance-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .maintenance-badges :global(svg) {
+    width: 14px;
+    height: 14px;
+  }
+</style>

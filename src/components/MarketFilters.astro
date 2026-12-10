@@ -4,6 +4,7 @@ import { buildCasesUrl, type CasesFilterParams } from '~/lib/cases-page';
 import { MARKET_CATEGORIES } from '~/lib/categories';
 
 interface Props extends Partial<CasesFilterParams> {
+  idPrefix?: string;
   basePath?: string;
 }
 

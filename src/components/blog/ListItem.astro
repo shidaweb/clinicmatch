@@ -1,6 +1,5 @@
 ---
 import type { ImageMetadata } from 'astro';
-import { Icon } from 'astro-icon/components';
 import Image from '~/components/common/Image.astro';
 import PostTags from '~/components/blog/Tags.astro';
 
@@ -22,94 +21,69 @@ const link = APP_BLOG?.post?.isEnabled ? getPermalink(post.permalink, 'post') : 
 ---
 
 <article
-  class={`cm-card max-w-md mx-auto md:max-w-none grid gap-6 md:gap-8 p-5 intersect-once intersect-quarter motion-safe:md:opacity-0 motion-safe:md:intersect:animate-fade ${image ? 'md:grid-cols-2' : ''}`}
+  class:list={[
+    'cm-card-interactive group relative grid overflow-hidden',
+    image && 'sm:grid-cols-[minmax(0,240px)_minmax(0,1fr)] md:grid-cols-[minmax(0,280px)_minmax(0,1fr)]',
+  ]}
 >
   {
-    image &&
-      (link ? (
-        <a class="relative block group" href={link ?? 'javascript:void(0)'}>
-          <div class="relative h-0 pb-[56.25%] md:pb-[75%] md:h-72 lg:pb-[56.25%] overflow-hidden bg-cream rounded-2xl">
-            {image && (
-              <Image
-                src={image}
-                class="absolute inset-0 object-cover w-full h-full mb-6 rounded-2xl bg-cream"
-                widths={[400, 900]}
-                width={900}
-                sizes="(max-width: 900px) 400px, 900px"
-                alt={post.title}
-                aspectRatio="16:9"
-                loading="lazy"
-                decoding="async"
-              />
-            )}
-          </div>
-        </a>
-      ) : (
-        <div class="relative h-0 pb-[56.25%] md:pb-[75%] md:h-72 lg:pb-[56.25%] overflow-hidden bg-cream rounded-2xl">
-          {image && (
-            <Image
-              src={image}
-              class="absolute inset-0 object-cover w-full h-full mb-6 rounded-2xl bg-cream"
-              widths={[400, 900]}
-              width={900}
-              sizes="(max-width: 900px) 400px, 900px"
-              alt={post.title}
-              aspectRatio="16:9"
-              loading="lazy"
-              decoding="async"
-            />
-          )}
-        </div>
-      ))
-  }
-  <div class="mt-2">
-    <header>
-      <div class="mb-1">
-        <span class="text-sm text-plum-soft">
-          <Icon name="tabler:clock" class="w-3.5 h-3.5 inline-block -mt-0.5 text-plum-soft" />
-          <time datetime={String(post.publishDate)} class="inline-block">{getFormattedDate(post.publishDate)}</time>
-          {
-            post.author && (
-              <>
-                {' '}
-                · <Icon name="tabler:user" class="w-3.5 h-3.5 inline-block -mt-0.5 text-plum-soft" />
-                <span>{post.author.replaceAll('-', ' ')}</span>
-              </>
-            )
-          }
-          {
-            post.category && (
-              <>
-                {' '}
-                ·{' '}
-                <a class="hover:text-rose hover:underline text-plum" href={getPermalink(post.category.slug, 'category')}>
-                  {post.category.title}
-                </a>
-              </>
-            )
-          }
-        </span>
+    image && (
+      <div class="relative aspect-[16/9] overflow-hidden bg-mist sm:aspect-auto sm:min-h-[180px]">
+        <Image
+          src={image}
+          class="absolute inset-0 h-full w-full object-cover"
+          widths={[400, 900]}
+          width={900}
+          sizes="(max-width: 640px) 100vw, 280px"
+          alt={post.title}
+          aspectRatio="16:9"
+          loading="lazy"
+          decoding="async"
+        />
       </div>
-      <h2 class="text-xl sm:text-2xl font-bold leading-tight mb-2 font-heading text-plum">
-        {
-          link ? (
+    )
+  }
+  <div class="flex min-w-0 flex-col p-5 md:p-6">
+    <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-mute">
+      <time datetime={String(post.publishDate)} class="num">{getFormattedDate(post.publishDate)}</time>
+      {
+        post.author && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>{post.author.replaceAll('-', ' ')}</span>
+          </>
+        )
+      }
+      {
+        post.category && (
+          <>
+            <span aria-hidden="true">·</span>
             <a
-              class="inline-block hover:text-rose transition ease-in duration-200"
-              href={link}
+              class="relative z-[1] font-bold text-ink-soft underline-offset-4 hover:text-ink hover:underline"
+              href={getPermalink(post.category.slug, 'category')}
             >
-              {post.title}
+              {post.category.title}
             </a>
-          ) : (
-            post.title
-          )
-        }
-      </h2>
-    </header>
+          </>
+        )
+      }
+    </p>
+    <h2 class="cm-heading mt-2 text-[18px] leading-[1.55] md:text-[20px]">
+      {
+        link ? (
+          <a class="transition-colors duration-150 after:absolute after:inset-0 group-hover:text-beam-deep" href={link}>
+            {post.title}
+          </a>
+        ) : (
+          post.title
+        )
+      }
+    </h2>
 
-    {post.excerpt && <p class="flex-grow text-plum-soft text-lg">{post.excerpt}</p>}
+    {post.excerpt && <p class="mt-2 line-clamp-3 text-[14px] leading-[1.8] text-ink-soft">{post.excerpt}</p>}
     {
       post.tags && Array.isArray(post.tags) ? (
-        <footer class="mt-5">
+        <footer class="mt-4">
           <PostTags tags={post.tags} />
         </footer>
       ) : (

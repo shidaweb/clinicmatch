@@ -1,65 +1,163 @@
 ---
+import { Icon } from 'astro-icon/components';
 import ConsultButton from '~/components/ConsultButton.astro';
+import { LINE_CONSULT_URL } from '~/lib/contact-links';
+
 interface Props {
   class?: string;
 }
 const { class: className = '' } = Astro.props;
+
+const points = ['クリニック名は公開されません', '機種名と写真だけでも相談できます', '連絡先は双方の合意後に開示'];
 ---
 
-<section class:list={['customer-consult border-t border-line bg-cream', className]}>
-  <div class="max-w-content mx-auto px-4 sm:px-6 customer-consult-inner">
-    <figure class="consult-equipment">
+<section class:list={['consult-block', className]} aria-labelledby="consult-block-heading">
+  <div class="consult-block-inner">
+    <figure class="consult-block-photo">
       <img
-        src="/images/equipment/treatment-hero-768.webp"
-        alt="女性医師による施術のイメージ"
-        width="768"
-        height="512"
+        src="/images/stock/doctor-nurse-800.webp"
+        srcset="/images/stock/doctor-nurse-800.webp 800w, /images/stock/doctor-nurse-1600.webp 1600w"
+        sizes="(min-width: 1024px) 520px, 100vw"
+        width="800"
+        height="533"
+        alt="タブレットで機器の情報を確認する医師と看護師"
         loading="lazy"
         decoding="async"
+        onerror="this.closest('figure').classList.add('is-empty');this.remove();"
       />
     </figure>
-    <div>
-      <h2 class="cm-heading text-xl md:text-2xl font-semibold">売却・購入について相談する</h2><p>
-        機種や条件が決まっていなくても、分かる範囲でお知らせください。
+    <div class="consult-block-body">
+      <h2 id="consult-block-heading" class="consult-block-title">
+        <span class="nb">売却・購入のこと、</span><span class="nb">まず相談してください。</span>
+      </h2>
+      <p class="consult-block-lead">
+        <span class="nb">機種や条件が決まっていなくても大丈夫です。</span><span class="nb">分かる範囲で送ってもらえれば、</span><span
+          class="nb">運営が相場と進め方を案内します。</span
+        >
       </p>
+      <ul class="consult-block-points">
+        {
+          points.map((p) => (
+            <li>
+              <Icon name="tabler:circle-check" aria-hidden="true" />
+              <span>{p}</span>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="consult-block-actions">
+        <ConsultButton variant="primary" />
+        <a href={LINE_CONSULT_URL} target="_blank" rel="noopener noreferrer" class="cm-btn-secondary">
+          <Icon name="tabler:brand-line" class="h-5 w-5 text-[#06C755]" aria-hidden="true" />
+          LINEで相談する
+        </a>
+      </div>
     </div>
-    <ConsultButton variant="primary" />
   </div>
 </section>
+
 <style>
-  .consult-equipment {
-    width: 180px;
-    flex-shrink: 0;
+  .consult-block {
+    padding: 72px 0;
+    background: var(--porcelain);
+    border-top: 1px solid var(--line);
   }
-  .consult-equipment img {
-    border-radius: 6px;
+  .consult-block-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: stretch;
+    max-width: var(--max-content);
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  .consult-block-photo {
+    position: relative;
+    margin: 0;
+    min-height: 320px;
+    overflow: hidden;
+    border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+    background: var(--mist);
+  }
+  .consult-block-photo img {
+    position: absolute;
+    inset: 0;
     width: 100%;
-    height: auto;
+    height: 100%;
+    object-fit: cover;
+    object-position: 60% 30%;
   }
-  .consult-equipment figcaption {
-    font-size: 11px;
-    color: var(--plum-soft);
-    margin-top: 6px;
+  .consult-block-photo.is-empty {
+    background-image:
+      linear-gradient(rgb(15 42 48 / 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(15 42 48 / 0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
   }
-  .customer-consult {
-    padding: 40px 0;
+  .consult-block-body {
+    padding: 44px 48px;
+    border: 1px solid var(--line);
+    border-left: 0;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+    background: var(--surface);
   }
-  .customer-consult-inner {
+  .consult-block-title {
+    font-size: clamp(22px, 2.4vw, 28px);
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .consult-block-lead {
+    margin-top: 14px;
+    font-size: 15px;
+    line-height: 1.9;
+    color: var(--ink-soft);
+  }
+  .consult-block-points {
+    display: grid;
+    gap: 8px;
+    margin-top: 22px;
+  }
+  .consult-block-points li {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 24px;
-  }
-  .customer-consult p {
-    margin-top: 12px;
-    color: var(--plum-soft);
+    gap: 8px;
     font-size: 14px;
-    line-height: 1.8;
+    font-weight: 500;
+    color: var(--ink);
   }
-  @media (max-width: 767px) {
-    .customer-consult-inner {
-      flex-direction: column;
-      align-items: flex-start;
+  .consult-block-points :global(svg) {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: var(--mint-ink);
+  }
+  .consult-block-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 28px;
+  }
+
+  @media (max-width: 899px) {
+    .consult-block {
+      padding: 48px 0;
+    }
+    .consult-block-inner {
+      grid-template-columns: 1fr;
+      padding: 0 16px;
+    }
+    .consult-block-photo {
+      min-height: 0;
+      aspect-ratio: 16 / 9;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+    .consult-block-body {
+      padding: 28px 20px 24px;
+      border-left: 1px solid var(--line);
+      border-top: 0;
+      border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    }
+    .consult-block-actions > :global(a) {
+      flex: 1 1 100%;
     }
   }
 </style>

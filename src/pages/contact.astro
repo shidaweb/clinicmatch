@@ -1,11 +1,12 @@
 ---
 export const prerender = false;
 
+import { Icon } from 'astro-icon/components';
 import Layout from '~/layouts/PageLayout.astro';
 import ConsultForm from '~/components/ConsultForm.astro';
-import TrustBadges from '~/components/TrustBadges.astro';
 import Breadcrumb from '~/components/seo/Breadcrumb.astro';
 import { getHomePermalink } from '~/utils/permalinks';
+import { LINE_CONSULT_URL } from '~/lib/contact-links';
 
 const relatedListingId = Astro.url.searchParams.get('listing') ?? undefined;
 const relatedWantedId = Astro.url.searchParams.get('wanted') ?? undefined;
@@ -14,66 +15,116 @@ const defaultTopic = relatedListingId ? 'buy' : relatedWantedId ? 'sell' : undef
 const metadata = {
   title: '出品・購入を相談する',
   description: '売りたい・買いたいのご相談は匿名でもOK。運営が仲介します。',
+  showConsultBlock: false,
 };
+
+const assurances = ['クリニック名は公開されません', '機種名と写真だけでも相談できます', '連絡先は双方の合意後に開示'];
 ---
 
 <Layout metadata={metadata}>
-  <section class="py-12 md:py-16 bg-cream">
-    <div class="max-w-content mx-auto px-4 sm:px-6">
-      <Breadcrumb
-        class="mb-6 text-sm text-plum-soft"
-        items={[{ name: 'トップ', url: getHomePermalink() }, { name: '出品・購入を相談する' }]}
-      />
+  <section class="contact-page">
+    <div class="contact-inner">
+      <Breadcrumb items={[{ name: 'トップ', url: getHomePermalink() }, { name: '出品・購入を相談する' }]} />
 
-      <h1 class="cm-heading text-[26px] md:text-[32px] font-semibold mb-3">出品・購入を相談する</h1>
-      <p class="text-plum-soft mb-4 leading-relaxed">
-        売り手・買い手どちらからでもご相談いただけます。<strong class="text-plum">匿名OK・約2分</strong
-        >。運営があいだに入ります。
+      <h1 class="cm-heading contact-title">出品・購入を相談する</h1>
+      <p class="contact-lead">
+        <span class="nb">売り手・買い手のどちらからでも相談できます。</span><span class="nb"
+          >運営があいだに入り、</span
+        ><span class="nb">匿名のまま条件を整えます。</span>
       </p>
-      <TrustBadges />
 
       {
         !relatedListingId && !relatedWantedId && (
-          <div class="mt-8 grid sm:grid-cols-3 gap-4">
-            <button
-              type="button"
-              class="contact-topic-card cm-card-interactive p-5 border-rose/20 group text-left"
-              data-topic="sell"
-            >
-              <span class="cm-tag-sell">売りたい</span>
-              <p class="mt-3 font-heading font-semibold text-plum group-hover:text-rose-deep">出品・売却を相談</p>
-              <p class="mt-1 text-xs text-plum-soft">3ステップ・約2分</p>
-            </button>
-            <button
-              type="button"
-              class="contact-topic-card cm-card-interactive p-5 border-sage/30 group text-left"
-              data-topic="buy"
-            >
-              <span class="cm-tag-sage">買いたい</span>
-              <p class="mt-3 font-heading font-semibold text-plum group-hover:text-sage">購入を相談</p>
-              <p class="mt-1 text-xs text-plum-soft">3ステップ・約2分</p>
-            </button>
-            <button type="button" class="contact-topic-card cm-card p-5 border-gold/30 text-left" data-topic="other">
-              <span
-                class="inline-flex rounded-pill px-2.5 py-0.5 text-[11px] font-semibold text-gold"
-                style="background-color: rgb(194 163 107 / 0.15);"
-              >
-                その他
+          <div class="contact-choices" role="group" aria-label="相談の種類">
+            <button type="button" class="contact-topic-card contact-choice is-sell" data-topic="sell">
+              <span class="contact-choice-top">
+                <span class="cm-tag-sell">売りたい</span>
+                <span class="contact-choice-check" aria-hidden="true">
+                  <Icon name="tabler:circle-check" />
+                </span>
               </span>
-              <p class="mt-3 font-heading font-semibold text-plum">下のフォームから</p>
-              <p class="mt-1 text-xs text-plum-soft">写真・機種名だけでもOK</p>
+              <span class="contact-choice-title">出品を相談する</span>
+              <span class="contact-choice-desc">
+                <span class="nb">手放したい機器の相場や、</span><span class="nb">進め方を相談できます。</span>
+              </span>
+              <span class="contact-choice-meta">
+                <span class="num">3</span>ステップ・約<span class="num">2</span>分
+              </span>
             </button>
+            <button type="button" class="contact-topic-card contact-choice is-buy" data-topic="buy">
+              <span class="contact-choice-top">
+                <span class="cm-tag-buy">買いたい</span>
+                <span class="contact-choice-check" aria-hidden="true">
+                  <Icon name="tabler:circle-check" />
+                </span>
+              </span>
+              <span class="contact-choice-title">購入を相談する</span>
+              <span class="contact-choice-desc">
+                <span class="nb">探している機種や予算を、</span><span class="nb">分かる範囲で相談できます。</span>
+              </span>
+              <span class="contact-choice-meta">
+                <span class="num">3</span>ステップ・約<span class="num">2</span>分
+              </span>
+            </button>
+            <div class="contact-choice-group">
+              <button type="button" class="contact-topic-card contact-choice is-other" data-topic="other">
+                <span class="contact-choice-top">
+                  <span class="cm-tag-neutral">その他</span>
+                  <span class="contact-choice-check" aria-hidden="true">
+                    <Icon name="tabler:circle-check" />
+                  </span>
+                </span>
+                <span class="contact-choice-title">その他の相談</span>
+                <span class="contact-choice-desc">
+                  <span class="nb">写真や機種名だけでも、</span><span class="nb">下のフォームから送れます。</span>
+                </span>
+              </button>
+              <a href={LINE_CONSULT_URL} target="_blank" rel="noopener noreferrer" class="contact-choice-line">
+                <Icon name="tabler:brand-line" aria-hidden="true" />
+                <span>LINEで相談する</span>
+                <Icon name="tabler:chevron-right" class="contact-choice-line-go" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         )
       }
 
-      <div class="mt-8 cm-card p-6">
-        <h2 class="font-heading text-lg font-semibold text-plum mb-4">相談フォーム</h2>
-        <ConsultForm
-          relatedListingId={relatedListingId}
-          relatedWantedId={relatedWantedId}
-          defaultTopic={(defaultTopic ?? 'sell') as 'sell' | 'buy' | 'other'}
-        />
+      <div class="contact-grid">
+        <div class="contact-form-card">
+          <h2 class="contact-form-title">相談フォーム</h2>
+          <ConsultForm
+            relatedListingId={relatedListingId}
+            relatedWantedId={relatedWantedId}
+            defaultTopic={(defaultTopic ?? 'sell') as 'sell' | 'buy' | 'other'}
+          />
+        </div>
+        <aside class="contact-assure" aria-labelledby="contact-assure-title">
+          <h2 id="contact-assure-title" class="contact-assure-title">相談のあとの流れ</h2>
+          <ol class="contact-flow">
+            <li>
+              <span class="num">01</span>
+              <p><span class="nb">運営が内容を確認し、</span><span class="nb">通常1営業日以内に返信します。</span></p>
+            </li>
+            <li>
+              <span class="num">02</span>
+              <p><span class="nb">価格・保守・引き渡しの条件を、</span><span class="nb">運営が双方に確認します。</span></p>
+            </li>
+            <li>
+              <span class="num">03</span>
+              <p><span class="nb">双方の合意後に連絡先を開示し、</span><span class="nb">契約へ進みます。</span></p>
+            </li>
+          </ol>
+          <ul class="contact-assure-points">
+            {
+              assurances.map((p) => (
+                <li>
+                  <Icon name="tabler:circle-check" aria-hidden="true" />
+                  <span>{p}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </aside>
       </div>
     </div>
   </section>
@@ -101,3 +152,258 @@ const metadata = {
   const current = (form?.querySelector('input[name="topic"]:checked') as HTMLInputElement | null)?.value;
   if (current) setTopic(current);
 </script>
+
+<style>
+  .contact-page {
+    padding: 40px 0 72px;
+    background: var(--porcelain);
+  }
+  .contact-inner {
+    max-width: var(--max-content);
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+  .contact-title {
+    margin-top: 20px;
+    font-size: 34px;
+    font-weight: 700;
+  }
+  .contact-lead {
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+
+  /* ---- 3 択の選択カード ---- */
+  .contact-choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 32px;
+  }
+  .contact-choice-group {
+    display: flex;
+    flex-direction: column;
+  }
+  .contact-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    min-height: 196px;
+    padding: 22px 22px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    text-align: left;
+    color: var(--ink);
+    cursor: pointer;
+    transition:
+      border-color var(--dur-fast) ease,
+      box-shadow var(--dur-base) var(--ease-out),
+      transform var(--dur-base) var(--ease-out);
+  }
+  .contact-choice:hover {
+    border-color: var(--line-strong);
+  }
+  .contact-choice:active {
+    transform: translateY(0) scale(0.99);
+  }
+  .contact-choice-group .contact-choice {
+    flex: 1;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  .contact-choice-group .contact-choice:hover {
+    transform: none;
+  }
+  .contact-choice-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .contact-choice-check {
+    display: inline-flex;
+    color: var(--line-strong);
+    transition: color var(--dur-fast) ease;
+  }
+  .contact-choice-check :global(svg) {
+    width: 22px;
+    height: 22px;
+  }
+  .contact-choice-title {
+    margin-top: 6px;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  .contact-choice-desc {
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--ink-soft);
+  }
+  .contact-choice-meta {
+    margin-top: auto;
+    padding-top: 6px;
+    font-size: 13px;
+    color: var(--ink-mute);
+  }
+  /* 選択中（スクリプトが ring-2 を付ける） */
+  .contact-choice.ring-2 {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .contact-choice.ring-2 .contact-choice-check {
+    color: var(--beam);
+  }
+  .contact-choice-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 18px;
+    border: 1px solid var(--line);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    background: var(--surface);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    transition: background-color var(--dur-fast) ease;
+  }
+  .contact-choice-line:hover {
+    background: var(--mist);
+  }
+  .contact-choice-line :global(svg) {
+    width: 20px;
+    height: 20px;
+    color: #06c755;
+  }
+  .contact-choice-line :global(.contact-choice-line-go) {
+    margin-left: auto;
+    width: 18px;
+    height: 18px;
+    color: var(--ink-mute);
+  }
+
+  /* ---- フォーム＋流れ ---- */
+  .contact-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 40px;
+    align-items: start;
+    margin-top: 40px;
+  }
+  .contact-form-card {
+    scroll-margin-top: calc(var(--header-h) + 16px);
+    padding: 32px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .contact-form-title {
+    margin-bottom: 20px;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.5;
+    color: var(--ink);
+  }
+  .contact-assure {
+    position: sticky;
+    top: calc(var(--header-h) + 24px);
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--mist);
+  }
+  .contact-assure-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .contact-flow {
+    margin-top: 8px;
+  }
+  .contact-flow li {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 4px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line-strong);
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--ink);
+  }
+  .contact-flow li > span {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.7;
+    color: var(--beam-deep);
+  }
+  .contact-assure-points {
+    display: grid;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .contact-assure-points li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink-soft);
+  }
+  .contact-assure-points :global(svg) {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    color: var(--mint-ink);
+  }
+
+  @media (max-width: 1023px) {
+    .contact-choices {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      max-width: 680px;
+    }
+    .contact-choice {
+      min-height: 0;
+    }
+    .contact-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 24px;
+      max-width: 680px;
+    }
+    .contact-assure {
+      position: static;
+    }
+  }
+  @media (max-width: 639px) {
+    .contact-page {
+      padding: 24px 0 48px;
+    }
+    .contact-inner {
+      padding: 0 16px;
+    }
+    .contact-title {
+      margin-top: 14px;
+      font-size: 26px;
+    }
+    .contact-choices {
+      margin-top: 24px;
+    }
+    .contact-choice {
+      padding: 18px 18px 16px;
+      gap: 6px;
+    }
+    .contact-choice-title {
+      margin-top: 2px;
+      font-size: 18px;
+    }
+    .contact-form-card {
+      padding: 22px 20px;
+    }
+  }
+</style>

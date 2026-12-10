@@ -2,9 +2,6 @@ import { useRef, useState } from 'react';
 import FormStepProgress from '~/components/interactive/FormStepProgress';
 import { trackGaEvent } from '~/utils/analytics';
 
-const PRIMARY = '#C98B97';
-const REQUIRED = '#B5524E';
-
 const CATEGORY_OPTIONS = [
   { value: '', label: '選択してください' },
   { value: 'hair-removal', label: '脱毛' },
@@ -60,15 +57,23 @@ const initialData: SellFormData = {
   phone: '',
 };
 
-const inputBase =
-  'w-full h-11 rounded-[10px] border border-[#EADCD4] bg-white px-4 py-2.5 text-[#46343A] placeholder:text-[#9B848A] focus:outline-none focus:ring-2 focus:ring-offset-0 transition-colors';
-const inputFocus = 'focus:border-[#C98B97] focus:ring-[#C98B97]/30';
-const labelClass = 'block text-sm font-medium text-[#7A5C63] mb-1';
-const errorClass = 'text-sm mt-1';
-const errorStyle = { color: REQUIRED };
-const pillBase = 'rounded-full px-4 py-2 text-sm font-medium border transition-colors';
-const pillActive = 'bg-[#A86A77] text-white border-[#A86A77]';
-const pillIdle = 'bg-white text-[#46343A] border-[#EADCD4] hover:border-[#C98B97]';
+// 見た目は Clinical Spec の部品クラス（tailwind.css の cm-input / cm-label）と Tailwind の色名で組む
+const inputBase = 'cm-input';
+const textareaClass = 'cm-input min-h-[120px] leading-relaxed';
+const labelClass = 'cm-label';
+const hintClass = '-mt-0.5 mb-1.5 text-[13px] text-ink-soft';
+const errorClass = 'mt-1.5 text-[13px] font-bold leading-relaxed text-dangerDeep';
+const stepTitleClass = 'text-lg font-bold leading-snug text-ink';
+const chipBase =
+  'inline-flex min-h-[40px] items-center justify-center rounded-input border px-3.5 text-sm font-bold transition-colors duration-150';
+const chipActive = 'border-ink bg-ink text-white';
+const chipIdle = 'border-line-strong bg-surface text-ink hover:border-ink-soft';
+const choiceRow =
+  'flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-input border border-line-strong bg-surface px-3.5 text-[15px] font-medium text-ink transition-colors duration-150 hover:border-ink-soft has-[:checked]:border-ink has-[:checked]:bg-mist has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-beam';
+
+function Required() {
+  return <span className="ml-1.5 text-xs font-bold text-beam-deep">必須</span>;
+}
 
 export default function SellForm() {
   const [step, setStep] = useState(1);
@@ -148,6 +153,14 @@ export default function SellForm() {
     }
   };
 
+  const invalid = (key: string) => (errors[key] ? { 'aria-invalid': true, 'aria-describedby': `sell-${key}-error` } : {});
+  const errorText = (key: string) =>
+    errors[key] ? (
+      <p id={`sell-${key}-error`} className={errorClass}>
+        {errors[key]}
+      </p>
+    ) : null;
+
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
       <FormStepProgress step={step} />
@@ -155,58 +168,62 @@ export default function SellForm() {
       {/* Step 1: 機器の情報 */}
       {step === 1 && (
         <div className="space-y-6">
+          <h2 className={stepTitleClass}>機器の情報</h2>
           <div>
-            <p className={labelClass}>
-              カテゴリ <span style={{ color: REQUIRED }}>*</span>
+            <p id="sell-category-label" className={labelClass}>
+              カテゴリ
+              <Required />
             </p>
-            <div className="flex flex-wrap gap-2 mt-2">
+            <div
+              role="group"
+              aria-labelledby="sell-category-label"
+              aria-describedby={errors.category ? 'sell-category-error' : undefined}
+              className="mt-2 flex flex-wrap gap-2"
+            >
               {CATEGORY_OPTIONS.filter((opt) => opt.value).map((opt) => (
                 <button
                   key={opt.value}
                   type="button"
+                  aria-pressed={data.category === opt.value}
                   onClick={() => update('category', opt.value)}
-                  className={`${pillBase} ${data.category === opt.value ? pillActive : pillIdle}`}
+                  className={`${chipBase} ${data.category === opt.value ? chipActive : chipIdle}`}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-            {errors.category && (
-              <p className={errorClass} style={errorStyle}>
-                {errors.category}
-              </p>
-            )}
+            {errorText('category')}
           </div>
           <div>
             <label htmlFor="sell-machineName" className={labelClass}>
-              機種名・メーカー <span style={{ color: REQUIRED }}>*</span>
+              機種名・メーカー
+              <Required />
             </label>
             <input
               id="sell-machineName"
               type="text"
               value={data.machineName}
               onChange={(e) => update('machineName', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
-              placeholder="例: ジェントルマックスプロ / シネロン・キャンデラ / GentleMax Pro"
+              className={inputBase}
+              placeholder="例：ジェントルマックスプロ／シネロン・キャンデラ"
               required
+              {...invalid('machineName')}
             />
-            {errors.machineName && (
-              <p className={errorClass} style={errorStyle}>
-                {errors.machineName}
-              </p>
-            )}
+            {errorText('machineName')}
           </div>
-          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">
             <div>
               <label htmlFor="sell-year" className={labelClass}>
-                製造年 <span style={{ color: REQUIRED }}>*</span>
+                製造年
+                <Required />
               </label>
               <select
                 id="sell-year"
                 value={data.manufacturedYear}
                 onChange={(e) => update('manufacturedYear', e.target.value)}
-                className={`${inputBase} ${inputFocus}`}
+                className="w-full"
                 required
+                {...invalid('manufacturedYear')}
               >
                 <option value="">年</option>
                 {YEARS.map((y) => (
@@ -215,22 +232,20 @@ export default function SellForm() {
                   </option>
                 ))}
               </select>
-              {errors.manufacturedYear && (
-                <p className={errorClass} style={errorStyle}>
-                  {errors.manufacturedYear}
-                </p>
-              )}
+              {errorText('manufacturedYear')}
             </div>
             <div>
               <label htmlFor="sell-month" className={labelClass}>
-                製造月 <span style={{ color: REQUIRED }}>*</span>
+                製造月
+                <Required />
               </label>
               <select
                 id="sell-month"
                 value={data.manufacturedMonth}
                 onChange={(e) => update('manufacturedMonth', e.target.value)}
-                className={`${inputBase} ${inputFocus}`}
+                className="w-full"
                 required
+                {...invalid('manufacturedMonth')}
               >
                 <option value="">月</option>
                 {MONTHS.map((m) => (
@@ -239,25 +254,24 @@ export default function SellForm() {
                   </option>
                 ))}
               </select>
-              {errors.manufacturedMonth && (
-                <p className={errorClass} style={errorStyle}>
-                  {errors.manufacturedMonth}
-                </p>
-              )}
+              {errorText('manufacturedMonth')}
             </div>
           </div>
           <div>
             <label htmlFor="sell-usageNotes" className={labelClass}>
               ショット数・使用状況（任意）
             </label>
-            <p className="text-xs text-[#9B848A] mb-1">分かる範囲でOK</p>
+            <p id="sell-usageNotes-hint" className={hintClass}>
+              分かる範囲で構いません。
+            </p>
             <input
               id="sell-usageNotes"
               type="text"
               value={data.usageNotes}
               onChange={(e) => update('usageNotes', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
-              placeholder="例: ALEX/YAG累計 約320万ショット"
+              className={inputBase}
+              placeholder="例：ALEX/YAG 累計 約320万ショット"
+              aria-describedby="sell-usageNotes-hint"
             />
           </div>
         </div>
@@ -266,36 +280,40 @@ export default function SellForm() {
       {/* Step 2: 機器の状態 */}
       {step === 2 && (
         <div className="space-y-6">
-          <div>
-            <p className={labelClass}>保守契約の状態</p>
-            <div className="space-y-2">
+          <h2 className={stepTitleClass}>状態と希望価格</h2>
+          <fieldset>
+            <legend className={labelClass}>保守契約の状態</legend>
+            <div className="mt-1 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
               {MAINTENANCE_OPTIONS.map((opt) => (
-                <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
+                <label key={opt.value} className={choiceRow}>
                   <input
                     type="radio"
                     name="maintenance"
                     value={opt.value}
                     checked={data.maintenance === opt.value}
                     onChange={(e) => update('maintenance', e.target.value)}
-                    className="border-slate-300 text-[#C98B97] focus:ring-[#C98B97]"
+                    className="shrink-0"
                   />
-                  <span className="text-slate-700 dark:text-slate-300">{opt.label}</span>
+                  <span>{opt.label}</span>
                 </label>
               ))}
             </div>
-          </div>
+          </fieldset>
           <div>
             <label htmlFor="sell-desiredPrice" className={labelClass}>
               希望売却価格（任意）
             </label>
-            <p className="text-xs text-[#9B848A] mb-1">目安でOK</p>
+            <p id="sell-desiredPrice-hint" className={hintClass}>
+              目安で構いません。
+            </p>
             <input
               id="sell-desiredPrice"
               type="text"
               value={data.desiredPrice}
               onChange={(e) => update('desiredPrice', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
-              placeholder="例: 600〜800万円帯"
+              className={inputBase}
+              placeholder="例：600〜800万円"
+              aria-describedby="sell-desiredPrice-hint"
             />
           </div>
           <div>
@@ -307,8 +325,8 @@ export default function SellForm() {
               value={data.notes}
               onChange={(e) => update('notes', e.target.value)}
               rows={4}
-              className={`${inputBase} ${inputFocus}`}
-              placeholder="ご要望があればご記入ください"
+              className={textareaClass}
+              placeholder="付属品、引き渡しの希望時期など"
             />
           </div>
         </div>
@@ -318,23 +336,29 @@ export default function SellForm() {
       {step === 3 && (
         <div className="space-y-5">
           <div>
+            <h2 className={stepTitleClass}>連絡先</h2>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+              <span className="nb">入力した連絡先は公開されません。</span>
+              <span className="nb">運営からの連絡にだけ使います。</span>
+            </p>
+          </div>
+          <div>
             <label htmlFor="sell-name" className={labelClass}>
-              お名前 <span style={{ color: REQUIRED }}>*</span>
+              お名前
+              <Required />
             </label>
             <input
               id="sell-name"
               type="text"
               value={data.name}
               onChange={(e) => update('name', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
+              className={inputBase}
               placeholder="山田 太郎"
+              autoComplete="name"
               required
+              {...invalid('name')}
             />
-            {errors.name && (
-              <p className={errorClass} style={errorStyle}>
-                {errors.name}
-              </p>
-            )}
+            {errorText('name')}
           </div>
           <div>
             <label htmlFor="sell-clinic" className={labelClass}>
@@ -345,28 +369,28 @@ export default function SellForm() {
               type="text"
               value={data.clinicName}
               onChange={(e) => update('clinicName', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
+              className={inputBase}
               placeholder="〇〇クリニック"
+              autoComplete="organization"
             />
           </div>
           <div>
             <label htmlFor="sell-email" className={labelClass}>
-              メールアドレス <span style={{ color: REQUIRED }}>*</span>
+              メールアドレス
+              <Required />
             </label>
             <input
               id="sell-email"
               type="email"
               value={data.email}
               onChange={(e) => update('email', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
+              className={inputBase}
               placeholder="example@clinic.jp"
+              autoComplete="email"
               required
+              {...invalid('email')}
             />
-            {errors.email && (
-              <p className={errorClass} style={errorStyle}>
-                {errors.email}
-              </p>
-            )}
+            {errorText('email')}
           </div>
           <div>
             <label htmlFor="sell-phone" className={labelClass}>
@@ -377,46 +401,36 @@ export default function SellForm() {
               type="tel"
               value={data.phone}
               onChange={(e) => update('phone', e.target.value)}
-              className={`${inputBase} ${inputFocus}`}
+              className={inputBase}
               placeholder="03-1234-5678"
+              autoComplete="tel"
             />
           </div>
           {errors.submit && (
-            <p className={errorClass} style={errorStyle}>
+            <p
+              role="alert"
+              className="rounded-input border border-dangerDeep bg-dangerBg px-3.5 py-3 text-sm font-bold leading-relaxed text-dangerDeep"
+            >
               {errors.submit}
             </p>
           )}
         </div>
       )}
 
-      {/* Buttons */}
-      <div className="flex flex-wrap gap-3 pt-4 sticky bottom-0 bg-ivory pb-2 -mx-1 px-1">
+      {/* 次へ／戻る：SP は画面下（下部バーの上）に固定、PC はフォームの末尾 */}
+      <div className="sticky bottom-[calc(64px_+_env(safe-area-inset-bottom))] z-10 -mx-5 flex gap-3 border-t border-line bg-surface px-5 py-3 sm:-mx-8 sm:px-8 lg:static lg:mx-0 lg:px-0 lg:pb-0 lg:pt-6">
         {step > 1 && (
-          <button
-            type="button"
-            onClick={handleBack}
-            className="px-6 py-2.5 rounded-full border border-[#EADCD4] text-[#46343A] hover:bg-[#FBF5F1] transition-colors"
-          >
+          <button type="button" onClick={handleBack} className="cm-btn-secondary min-w-[96px]">
             戻る
           </button>
         )}
         {step < 3 ? (
-          <button
-            type="button"
-            onClick={handleNext}
-            className="flex-1 min-w-[140px] px-6 py-2.5 rounded-full text-white font-semibold transition-opacity hover:opacity-90"
-            style={{ backgroundColor: PRIMARY }}
-          >
+          <button type="button" onClick={handleNext} className="cm-btn-primary flex-1">
             次へ
           </button>
         ) : (
-          <button
-            type="submit"
-            disabled={sending}
-            className="flex-1 min-w-[140px] px-6 py-2.5 rounded-full text-white font-semibold transition-opacity hover:opacity-90 disabled:opacity-60"
-            style={{ backgroundColor: PRIMARY }}
-          >
-            {sending ? '送信中...' : '送信する'}
+          <button type="submit" disabled={sending} className="cm-btn-primary flex-1">
+            {sending ? '送信中…' : '相談を送る'}
           </button>
         )}
       </div>

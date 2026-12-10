@@ -23,28 +23,73 @@ const metadata = { title: '会員管理' };
   subtitle="※ この画面は運営のみ。公開ページには組織名・連絡先は表示されません。"
   maxWidth="5xl"
 >
-  <div class="overflow-x-auto">
-    <table class="w-full text-sm border-collapse">
-      <thead>
-        <tr class="border-b border-line text-left text-plum-soft">
-          <th class="py-2 pr-4">登録名</th>
-          <th class="py-2 pr-4">登録区分</th>
-          <th class="py-2 pr-4">法人番号／インボイス登録番号</th>
-          <th class="py-2 pr-4">所在地</th>
-          <th class="py-2">登録日</th>
-        </tr>
-      </thead>
-      <tbody>
-        {(orgs ?? []).map((o) => (
-          <tr class="border-b border-line">
-            <td class="py-3 pr-4 text-plum">{o.name}</td>
-            <td class="py-3 pr-4 text-plum">{o.account_type === 'individual' ? '個人' : '法人'}</td>
-            <td class="py-3 pr-4 font-mono text-xs text-plum">{o.account_type === 'individual' ? o.invoice_registration_number : o.corporate_number}</td>
-            <td class="py-3 pr-4 text-plum">{o.prefecture}{o.city}</td>
-            <td class="py-3 text-plum-soft">{new Date(o.created_at).toLocaleDateString('ja-JP')}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  </div>
+  <section class="adm-section" aria-labelledby="members-heading">
+    <div class="adm-section-head">
+      <h2 id="members-heading" class="adm-h2">
+        登録組織 <span class="adm-count">{(orgs ?? []).length}</span>
+      </h2>
+    </div>
+    {
+      !(orgs ?? []).length ? (
+        <div class="adm-empty">
+          <p class="adm-empty-title">登録された組織はまだありません</p>
+        </div>
+      ) : (
+        <div class="adm-table-wrap">
+          <table class="adm-table members-table">
+            <caption class="sr-only">登録組織の一覧</caption>
+            <thead>
+              <tr>
+                <th scope="col">登録名</th>
+                <th scope="col">登録区分</th>
+                <th scope="col">法人番号／インボイス登録番号</th>
+                <th scope="col">所在地</th>
+                <th scope="col" class="is-num">
+                  登録日
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {(orgs ?? []).map((o) => (
+                <tr>
+                  <td class="is-main members-name">{o.name}</td>
+                  <td data-label="登録区分">
+                    <span class="cm-tag-neutral">{o.account_type === 'individual' ? '個人' : '法人'}</span>
+                  </td>
+                  <td data-label="法人番号／インボイス登録番号" class="is-main members-number num">
+                    {(o.account_type === 'individual' ? o.invoice_registration_number : o.corporate_number) || '—'}
+                  </td>
+                  <td data-label="所在地">
+                    {`${o.prefecture ?? ''}${o.city ?? ''}`}
+                  </td>
+                  <td data-label="登録日" class="is-num">
+                    {new Date(o.created_at).toLocaleDateString('ja-JP')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  </section>
 </AdminLayout>
+
+<style>
+  .members-name {
+    font-weight: 700;
+  }
+  .members-number {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .members-table td.is-num {
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  @media (max-width: 767px) {
+    .members-number {
+      order: 9;
+    }
+  }
+</style>

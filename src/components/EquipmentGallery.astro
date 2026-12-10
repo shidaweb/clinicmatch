@@ -1,96 +1,129 @@
 ---
+/**
+ * 機器の参考写真（カテゴリページ用）。掲載中の在庫の写真ではない。
+ * 写真が読み込めないときは EquipmentPhoto の代替パネル（DeviceArt）が見える。
+ */
+import { Icon } from 'astro-icon/components';
+import EquipmentPhoto from '~/components/EquipmentPhoto.astro';
 import { equipmentImages, equipmentImageUrl } from '~/lib/equipment-images';
 interface Props {
   category?: string;
+  /** 見出し（h2）。渡したときだけ、写真があるときに見出しを出す */
+  heading?: string;
 }
-const { category } = Astro.props;
+const { category, heading } = Astro.props;
 const items = equipmentImages.filter((item) => !category || item.category === category);
 ---
 
 {
   items.length > 0 && (
     <div class="equipment-gallery">
-      <>
-        <p class="gallery-note">機器の参考写真です。掲載中の在庫や付属品を示すものではありません。</p>
-        <div class="equipment-gallery-grid">
-          {items.map((item) => (
-            <a href={`/cases?view=active&type=listing&q=${encodeURIComponent(item.name)}`}>
-              <figure>
-                <img
-                  src={equipmentImageUrl(item)}
-                  alt={`${item.name}の参考写真`}
-                  width="480"
-                  height="640"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <figcaption>
-                  <span>{item.maker}</span>
-                  <strong>{item.name}</strong>
-                  <span class="equipment-link">掲載を探す →</span>
-                </figcaption>
-              </figure>
+      {heading && <h2 class="equipment-gallery-title">{heading}</h2>}
+      <p class="gallery-note">機器の参考写真です。掲載中の在庫や付属品を示すものではありません。</p>
+      <ul class="equipment-gallery-grid">
+        {items.map((item) => (
+          <li>
+            <a href={`/cases?view=active&type=listing&q=${encodeURIComponent(item.name)}`} class="equipment-gallery-item">
+              <EquipmentPhoto
+                src={equipmentImageUrl(item)}
+                alt={`${item.name}の参考写真`}
+                category={item.category}
+                maker={item.maker}
+                model={item.name}
+                fit="cover"
+                ratio="3 / 4"
+                plate={false}
+                status="参考写真"
+              />
+              <span class="equipment-gallery-maker">{item.maker}</span>
+              <strong class="equipment-gallery-name num">{item.name}</strong>
+              <span class="equipment-link">
+                掲載を探す
+                <Icon name="tabler:chevron-right" aria-hidden="true" />
+              </span>
             </a>
-          ))}
-        </div>
-      </>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
+
 <style>
   .equipment-gallery {
-    margin: 24px 0 32px;
+    margin: 0;
+  }
+  .equipment-gallery-title {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.45;
   }
   .gallery-note {
-    font-size: 12px;
+    margin: 4px 0 20px;
+    font-size: 13px;
     line-height: 1.8;
-    color: var(--plum-soft);
-    margin-bottom: 16px;
+    color: var(--ink-soft);
   }
   .equipment-gallery-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 220px));
+    gap: 20px 16px;
   }
-  .equipment-gallery-grid a {
-    min-width: 0;
-    max-width: 260px;
-  }
-  .equipment-gallery img {
-    width: 100%;
-    height: 220px;
-    object-fit: cover;
-    border-radius: 6px;
-    background: var(--ivory);
-  }
-  .equipment-gallery figcaption {
+  .equipment-gallery-item {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding-top: 12px;
+    gap: 2px;
+    min-width: 0;
+    color: inherit;
   }
-  .equipment-gallery figcaption span {
+  .equipment-gallery-item :global(.eq-photo) {
+    margin-bottom: 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .equipment-gallery-item :global(.eq-photo-img) {
+    transition:
+      opacity 360ms var(--ease-out),
+      transform var(--dur-base) var(--ease-out);
+  }
+  .equipment-gallery-item:hover :global(.eq-photo-img) {
+    transform: scale(1.03);
+  }
+  .equipment-gallery-maker {
     font-size: 12px;
-    color: var(--plum-soft);
+    color: var(--ink-soft);
   }
-  .equipment-gallery strong {
-    font-size: 15px;
-    font-weight: 600;
+  .equipment-gallery-name {
+    font-size: 16px;
+    font-weight: 700;
+    font-stretch: 94%;
+    line-height: 1.4;
+    color: var(--ink);
   }
-  .equipment-gallery .equipment-link {
-    color: var(--rose-deep);
+  .equipment-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
     margin-top: 4px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--beam-deep);
   }
-  .equipment-gallery a:hover strong {
+  .equipment-link :global(svg) {
+    width: 15px;
+    height: 15px;
+  }
+  .equipment-gallery-item:hover .equipment-gallery-name {
     text-decoration: underline;
+    text-underline-offset: 3px;
   }
   @media (max-width: 639px) {
+    .equipment-gallery-title {
+      font-size: 20px;
+    }
     .equipment-gallery-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 24px 16px;
-    }
-    .equipment-gallery img {
-      height: 190px;
+      gap: 20px 12px;
     }
   }
 </style>

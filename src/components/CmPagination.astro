@@ -1,4 +1,5 @@
 ---
+import { Icon } from 'astro-icon/components';
 import { buildCasesUrl, type CasesFilterParams } from '~/lib/cases-page';
 
 interface Props {
@@ -24,47 +25,51 @@ const pages = pageRange(currentPage, totalPages);
 
 {
   totalPages > 1 && (
-    <nav class:list={['cm-pagination', className]} aria-label="ページネーション">
-      {
-        currentPage > 1 ? (
-          <a href={getHref(currentPage - 1)} class="cm-pagination-nav" aria-label="前のページ">
-            ‹
-          </a>
-        ) : (
-          <span class="cm-pagination-nav is-disabled" aria-hidden="true">‹</span>
-        )
-      }
+    <nav class:list={['cm-pagination', className]} aria-label="ページ送り">
+      {currentPage > 1 ? (
+        <a href={getHref(currentPage - 1)} class="cm-pagination-nav" aria-label="前のページ">
+          <Icon name="tabler:chevron-right" class="h-5 w-5 rotate-180" aria-hidden="true" />
+        </a>
+      ) : (
+        <span class="cm-pagination-nav is-disabled" aria-hidden="true">
+          <Icon name="tabler:chevron-right" class="h-5 w-5 rotate-180" />
+        </span>
+      )}
 
       <ol class="flex items-center gap-1">
-        {
-          pages.map((page, index) => {
-            const prev = pages[index - 1];
-            const showEllipsis = prev !== undefined && page - prev > 1;
-            return (
-              <li class="flex items-center gap-1">
-                {showEllipsis && <span class="px-1 text-muted text-sm">…</span>}
-                {
-                  page === currentPage ? (
-                    <span class="cm-pagination-current" aria-current="page">{page}</span>
-                  ) : (
-                    <a href={getHref(page)} class="cm-pagination-page">{page}</a>
-                  )
-                }
-              </li>
-            );
-          })
-        }
+        {pages.map((page, index) => {
+          const prev = pages[index - 1];
+          const showEllipsis = prev !== undefined && page - prev > 1;
+          return (
+            <li class="flex items-center gap-1">
+              {showEllipsis && (
+                <span class="px-1 text-sm text-ink-mute" aria-hidden="true">
+                  …
+                </span>
+              )}
+              {page === currentPage ? (
+                <span class="cm-pagination-current" aria-current="page">
+                  {page}
+                </span>
+              ) : (
+                <a href={getHref(page)} class="cm-pagination-page" aria-label={`${page}ページ目`}>
+                  {page}
+                </a>
+              )}
+            </li>
+          );
+        })}
       </ol>
 
-      {
-        currentPage < totalPages ? (
-          <a href={getHref(currentPage + 1)} class="cm-pagination-nav" aria-label="次のページ">
-            ›
-          </a>
-        ) : (
-          <span class="cm-pagination-nav is-disabled" aria-hidden="true">›</span>
-        )
-      }
+      {currentPage < totalPages ? (
+        <a href={getHref(currentPage + 1)} class="cm-pagination-nav" aria-label="次のページ">
+          <Icon name="tabler:chevron-right" class="h-5 w-5" aria-hidden="true" />
+        </a>
+      ) : (
+        <span class="cm-pagination-nav is-disabled" aria-hidden="true">
+          <Icon name="tabler:chevron-right" class="h-5 w-5" />
+        </span>
+      )}
     </nav>
   )
 }
