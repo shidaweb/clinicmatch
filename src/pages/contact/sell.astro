@@ -1,6 +1,7 @@
 ---
 import Layout from '~/layouts/PageLayout.astro';
 import Breadcrumb from '~/components/seo/Breadcrumb.astro';
+import FAQPageJsonLd from '~/components/seo/FAQPageJsonLd.astro';
 import { getHomePermalink } from '~/utils/permalinks';
 
 export const prerender = true;
@@ -37,10 +38,34 @@ const faqs = [
     q: 'メーカー保守が切れていても出品できますか？',
     a: 'できます。保守契約の有無や引き継ぎの可否を出品時に選んでいただき、買い手に正しく伝えます。',
   },
+  {
+    q: '売れるまでどのくらいかかりますか？',
+    a: '機種と価格によって変わります。2026年にクリニックマッチで売れた12台は、公開から約1か月半〜3か月で売れました。',
+  },
 ];
+
+const serviceJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Service',
+  name: 'クリニックマッチ 中古美容医療機器の売却仲介',
+  serviceType: '中古美容医療機器の売買仲介',
+  url: 'https://clinicmatch.org/contact/sell',
+  areaServed: { '@type': 'Country', name: 'JP' },
+  audience: { '@type': 'Audience', audienceType: '美容クリニック・医療機関' },
+  provider: { '@type': 'Organization', name: 'あるそら株式会社', url: 'https://alsola.co.jp/ja/' },
+  description:
+    '使わなくなった美容医療機器を、ほかのクリニックへ売るための仲介サービス。運営は買い取らず、売り手と買い手のクリニックの間に入って条件をまとめます。登録・掲載は無料で、売買が成立したときだけ売り手から成約額の6%（税別）を仲介手数料としていただきます。',
+  offers: {
+    '@type': 'Offer',
+    description: '仲介手数料：成約額の6%（税別）。登録・掲載は無料。',
+    priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: 'JPY', valueAddedTaxIncluded: false, description: '成約額の6%' },
+  },
+};
 ---
 
 <Layout metadata={metadata}>
+  <FAQPageJsonLd faqs={faqs} />
+  <script type="application/ld+json" set:html={JSON.stringify(serviceJsonLd)} />
   <section class="py-12 md:py-16 bg-cream">
     <div class="max-w-content mx-auto px-4 sm:px-6">
       <Breadcrumb class="mb-6 text-sm text-plum-soft" items={[{ name: 'トップ', url: getHomePermalink() }, { name: '売りたい方へ' }]} />
@@ -71,6 +96,7 @@ const faqs = [
       <div>
         <h2 id="sell-fee-heading" class="cm-heading text-xl md:text-2xl font-semibold text-plum">仲介手数料は成約額の6%（税別）</h2>
         <p class="mt-3 text-sm text-plum-soft leading-relaxed">月額や掲載料はありません。売買が成立したときに、運営から売り手へ請求します。</p>
+        <p class="mt-3 text-sm text-plum-soft leading-relaxed">これまでに売れた機器は <a href="/reports/sold-equipment-2026" class="text-rose font-medium hover:underline">売れた中古美容医療機器12台</a> で公開しています。</p>
       </div>
       <dl class="sell-fee">
         <div><dt>成約額</dt><dd>1,000,000円</dd></div>
