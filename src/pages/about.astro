@@ -14,9 +14,11 @@ const metadata = {
     'クリニックマッチの運営会社、あるそら株式会社（ALSOLA Inc.、法人番号 8040001139883、千葉県長生郡一宮町）の会社情報です。',
 };
 
-const companyTable: { item: string; value: string | string[]; href?: string }[] = [
+// item を配列にすると、要素の境目でだけ改行する（例：電気通信事業／届出番号）
+const companyTable: { item: string | string[]; value: string | string[]; href?: string; nowrap?: boolean }[] = [
   { item: '社名', value: 'あるそら株式会社（ALSOLA Inc.）' },
   { item: '法人番号', value: '8040001139883' },
+  { item: ['電気通信事業', '届出番号'], value: 'A-08-24892', nowrap: true },
   { item: '所在地', value: '千葉県長生郡一宮町一宮9264-11' },
   { item: '設立', value: '2025年7月' },
   { item: '代表者', value: '代表取締役　志田 典道' },
@@ -76,15 +78,19 @@ const companyTable: { item: string; value: string | string[]; href?: string }[] 
           </tr>
         </thead>
         <tbody>
-          {companyTable.map(({ item, value, href }) => (
+          {companyTable.map(({ item, value, href, nowrap }) => (
             <tr class="border-b border-line last:border-b-0">
-              <td class="py-3 px-4 border-r border-line font-medium text-plum align-top">{item}</td>
+              <td class="py-3 px-4 border-r border-line font-medium text-plum align-top">
+                {Array.isArray(item) ? item.map((part) => <span class="inline-block">{part}</span>) : item}
+              </td>
               <td class="py-3 px-4 text-plum-soft align-top">
                 {Array.isArray(value)
                   ? value.map((line) => <span class="block">{line}</span>)
                   : href
                     ? <a href={href} target="_blank" rel="noopener" class="underline underline-offset-2">{value}</a>
-                    : value}
+                    : nowrap
+                      ? <span class="whitespace-nowrap">{value}</span>
+                      : value}
               </td>
             </tr>
           ))}

@@ -21,7 +21,10 @@ const orgJsonLd = {
     alternateName: ['ALSOLA Inc.', 'ALSOLA'],
     url: 'https://alsola.co.jp/',
     description: '日本参入と国内の新規事業を、GMとして引き受ける会社。',
-    identifier: { '@type': 'PropertyValue', propertyID: 'Corporate Number (Japan)', value: '8040001139883' },
+    identifier: [
+      { '@type': 'PropertyValue', propertyID: 'Corporate Number (Japan)', value: '8040001139883' },
+      { '@type': 'PropertyValue', propertyID: 'Telecommunications Business Notification Number (Japan)', value: 'A-08-24892' },
+    ],
   },
   founder: {
     '@type': 'Person',
