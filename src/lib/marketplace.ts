@@ -115,6 +115,7 @@ export type PublicListing = {
   maker: string;
   model: string;
   manufacture_year: number | null;
+  shot_count?: number | null;
   condition: string | null;
   asking_price: number | null;
   asking_price_max?: number | null;
@@ -172,7 +173,7 @@ export type PublicWanted = {
 
 /** Safe public select — excludes org private fields */
 export const PUBLIC_LISTING_SELECT = `
-  id, category_slug, maker, model, manufacture_year, condition,
+  id, category_slug, maker, model, manufacture_year, condition, shot_count,
   asking_price, asking_price_max, location_prefecture, location_city,
   has_accessories, accessories_detail, maker_maintenance,
   maintenance_transferable, maintenance_notes, description,

@@ -27,6 +27,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     'quantity',
     'manufacture_year',
     'min_remaining_shots',
+    'shot_count',
   ]) {
     const value = body[key];
     if (
@@ -52,6 +53,7 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
     model: String(body.model ?? '').trim(),
     manufacture_year: body.manufacture_year ? Number(body.manufacture_year) : null,
     condition: body.condition ? String(body.condition) : null,
+    shot_count: body.shot_count === '' || body.shot_count == null ? null : Number(body.shot_count),
     asking_price: body.asking_price ? Number(body.asking_price) : null,
     asking_price_max: body.asking_price_max ? Number(body.asking_price_max) : null,
     location_prefecture: String(body.location_prefecture ?? org?.prefecture ?? ''),

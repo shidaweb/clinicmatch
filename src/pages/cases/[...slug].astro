@@ -500,6 +500,18 @@ const staticSpecItems = staticData
               <dt class="text-plum-soft text-xs">状態</dt>
               <dd class="mt-0.5 font-medium">{listing.condition ?? '—'}</dd>
             </div>
+            {listing.shot_count != null && (
+              <div>
+                <dt class="text-plum-soft text-xs">ショット数</dt>
+                <dd class="mt-0.5 font-medium tabular-nums">{listing.shot_count.toLocaleString('ja-JP')}</dd>
+              </div>
+            )}
+            {listing.listing_kind === 'device' && (listing.quantity ?? 1) > 1 && (
+              <div>
+                <dt class="text-plum-soft text-xs">台数</dt>
+                <dd class="mt-0.5 font-medium tabular-nums">{listing.quantity}台</dd>
+              </div>
+            )}
             <div class="sm:col-span-2">
               <dt class="text-plum-soft text-xs">カテゴリ</dt>
               <dd class="mt-0.5 font-medium">{listing.categories?.name ?? '—'}</dd>
@@ -509,6 +521,12 @@ const staticSpecItems = staticData
               <dd class="mt-0.5 font-medium">{formatLocation(listing.location_prefecture, listing.location_city)}</dd>
             </div>
           </dl>
+          {listing.condition_note && (
+            <div class="mt-4 text-sm">
+              <p class="text-plum-soft text-xs">備考</p>
+              <p class="mt-0.5 text-plum whitespace-pre-wrap">{listing.condition_note}</p>
+            </div>
+          )}
           {listing.description && (
             <p class="mt-4 text-sm text-plum-soft whitespace-pre-wrap leading-relaxed">{listing.description}</p>
           )}
@@ -526,6 +544,12 @@ const staticSpecItems = staticData
                 <dt class="text-plum-soft text-xs">保守譲渡</dt>
                 <dd class="mt-0.5 font-medium">{TRANSFER_LABELS[listing.maintenance_transferable ?? 'unknown'] ?? '要確認'}</dd>
               </div>
+              {listing.maintenance_notes && (
+                <div>
+                  <dt class="text-plum-soft text-xs">保守メモ</dt>
+                  <dd class="mt-0.5 text-plum-soft whitespace-pre-wrap">{listing.maintenance_notes}</dd>
+                </div>
+              )}
             </dl>
             <dl class="cm-card p-5 text-sm space-y-4">
               <div>
@@ -534,7 +558,7 @@ const staticSpecItems = staticData
               </div>
               {listing.accessories_detail && (
                 <div>
-                  <dt class="text-plum-soft text-xs">付属品詳細</dt>
+                  <dt class="text-plum-soft text-xs">付属品・消耗品</dt>
                   <dd class="mt-0.5 text-plum-soft whitespace-pre-wrap">{listing.accessories_detail}</dd>
                 </div>
               )}

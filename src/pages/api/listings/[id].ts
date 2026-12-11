@@ -32,6 +32,10 @@ function buildListingPatchPayload(body: Record<string, unknown>, org: { prefectu
     payload.manufacture_year = body.manufacture_year ? Number(body.manufacture_year) : null;
   }
   if ('condition' in body) payload.condition = body.condition ? String(body.condition) : null;
+  if ('shot_count' in body) {
+    const shots = body.shot_count === '' || body.shot_count == null ? null : Number(body.shot_count);
+    payload.shot_count = shots != null && Number.isInteger(shots) && shots >= 0 ? shots : null;
+  }
   if ('asking_price' in body) payload.asking_price = body.asking_price ? Number(body.asking_price) : null;
   if ('asking_price_max' in body) {
     payload.asking_price_max = body.asking_price_max ? Number(body.asking_price_max) : null;
