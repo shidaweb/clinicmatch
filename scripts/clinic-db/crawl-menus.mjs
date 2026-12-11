@@ -3,6 +3,9 @@
 //
 // 使い方（リポジトリ直下で）:
 //   node scripts/clinic-db/crawl-menus.mjs [--pref=東京都] [--limit=100] [--recrawl-days=30] [--beauty] [--id=<prospect id>] [--dry-run]
+//   node scripts/clinic-db/crawl-menus.mjs --non-beauty [--limit=1000]
+//     美容の届け出がない院（is_beauty=false）を読み、自費の美容メニュー（植毛・AGAを含む）があるときだけ美容系にする。
+//     美容系にした理由は prospect_signals（kind='other'）に残す
 //
 // 守ること:
 // - robots.txt で禁止されているページは読まない（User-agent: * と ClinicMatchBot を見る）
@@ -43,6 +46,15 @@ const CATEGORIES = {
 
 const Extract = z.object({
   is_beauty_clinic: z.boolean().describe('自由診療の美容医療（美容皮膚科・美容外科）のメニューがあるか'),
+  has_aesthetic_menu: z
+    .boolean()
+    .describe(
+      '自費の美容医療を提供しているか（レーザー、HIFU、医療脱毛、ボトックス・ヒアルロン酸などの注入、肌の若返り、植毛、AGA治療など）。保険診療の皮膚科・形成外科だけ、またはプラセンタ注射・にんにく注射・ビタミン点滴・サプリ・ED治療だけなら false'
+    ),
+  aesthetic_reason: z
+    .string()
+    .nullable()
+    .describe('has_aesthetic_menu の根拠を短く（例: 医療脱毛・HIFUの自費料金表あり）。40字以内'),
   menus: z
     .array(
       z.object({
@@ -131,6 +143,7 @@ else {
   query = query.or(`last_crawled_at.is.null,last_crawled_at.lt."${before}"`);
   if (opt.pref) query = query.eq('prefecture', opt.pref);
   if (opt.beauty) query = query.eq('is_beauty', true);
+  if (opt['non-beauty']) query = query.eq('is_beauty', false);
 }
 const { data: targets, error: targetError } = await query;
 if (targetError) throw targetError;
@@ -327,6 +340,24 @@ async function crawlOne(p) {
       source_url: sourceUrl,
       detail: { name: '閉院・移転などのお知らせ' },
     });
+  // 美容系かどうか。--non-beauty（届け出のない院）では、AI が自費の美容メニューありと判断したときだけ美容系にする
+  const nonBeautyMode = Boolean(opt['non-beauty']) && !p.is_beauty;
+  const becomeBeauty = nonBeautyMode
+    ? out.has_aesthetic_menu
+    : out.is_beauty_clinic || out.has_aesthetic_menu || out.menus.some((m) => VALID_CATS.has(m.category_slug));
+  if (becomeBeauty && !p.is_beauty)
+    signals.push({
+      prospect_id: p.id,
+      kind: 'other',
+      source: 'web',
+      source_url: topUrl,
+      detail: {
+        name: '美容系に分類',
+        reason: out.aesthetic_reason ?? null,
+        mode: nonBeautyMode ? 'non-beauty' : 'crawl',
+        menus: out.menus.length,
+      },
+    });
   if (signals.length) await db.from('prospect_signals').insert(signals);
 
   const picked = out.public_email?.trim().toLowerCase();
@@ -334,7 +365,7 @@ async function crawlOne(p) {
   await update({
     crawl_status: 'done',
     crawl_error: null,
-    ...(out.is_beauty_clinic || out.menus.some((m) => VALID_CATS.has(m.category_slug)) ? { is_beauty: true } : {}),
+    ...(becomeBeauty ? { is_beauty: true } : {}),
     public_email: email,
     public_email_source_url: email ? (contacts.contactPageUrl ?? topUrl) : null,
     refuses_sales: out.refuses_sales,
