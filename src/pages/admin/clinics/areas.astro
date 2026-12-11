@@ -5,7 +5,7 @@ import ClinicTabs from '~/components/admin/ClinicTabs.astro';
 import AreaView from '~/components/admin/AreaView.astro';
 import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
-import { STD_ITEMS, stdItem, PREFECTURES, type AreaRow } from '~/lib/areaStats';
+import { STD_ITEMS, stdItem, PREFECTURES, loadAreaRows, type AreaRow } from '~/lib/areaStats';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
@@ -19,19 +19,17 @@ const city = pref ? (params.get('city') ?? '').trim().slice(0, 40) : '';
 let error = '';
 let prefRows: AreaRow[] = [];
 let cityRows: AreaRow[] = [];
-const [prefRes, cityRes] = await Promise.all([
-  admin.rpc('menu_area_stats', { p_item: item, p_pref: null }),
-  pref ? admin.rpc('menu_area_stats', { p_item: item, p_pref: pref }) : Promise.resolve({ data: [], error: null }),
-]);
-if (prefRes.error || cityRes.error) {
-  error =
-    'エリア相場を読めませんでした。migration 0026（代表メニューと集計の関数）が適用されているか確認してください。';
-} else {
-  prefRows = (prefRes.data ?? []) as AreaRow[];
-  cityRows = (cityRes.data ?? []) as AreaRow[];
+try {
+  [prefRows, cityRows] = await Promise.all([
+    loadAreaRows(admin, item, null),
+    pref ? loadAreaRows(admin, item, pref) : Promise.resolve([]),
+  ]);
   if (!prefRows.some((r) => r.n > 0))
     error =
       'このメニューの料金はまだ集計できていません。メニューのタグ付け（scripts/clinic-db/tag-menus.mjs）を流すと表示されます。';
+} catch {
+  error =
+    'エリア相場を読めませんでした。migration 0026（代表メニューと集計の関数）が適用されているか確認してください。';
 }
 ---
 

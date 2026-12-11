@@ -4,9 +4,22 @@
  */
 import STD_ITEMS_JSON from '~/data/std-items.json';
 
-export type StdItem = { code: string; label: string; short: string; category: string | null };
-export const STD_ITEMS = STD_ITEMS_JSON as StdItem[];
-export const stdItem = (code: string) => STD_ITEMS.find((i) => i.code === code);
+export type StdItem = {
+  code: string;
+  label: string;
+  short: string;
+  category: string | null;
+  /** いくつかの代表メニューをまとめて集計する項目（タグには使わない） */
+  group?: string[];
+  /** false なら、エリア相場の選択肢に出さない（まとめ項目の一部としてだけ使う） */
+  chip?: boolean;
+};
+const ALL_ITEMS = STD_ITEMS_JSON as StdItem[];
+/** エリア相場で選べる代表メニュー（先頭がはじめに選ばれているもの） */
+export const STD_ITEMS = ALL_ITEMS.filter((i) => i.chip !== false);
+export const stdItem = (code: string) => ALL_ITEMS.find((i) => i.code === code);
+/** 集計に使う std_item のコード（まとめ項目なら中身のコード） */
+export const itemCodes = (code: string) => stdItem(code)?.group ?? [code];
 
 /** menu_area_stats() の1行 */
 export type AreaRow = {
@@ -108,4 +121,99 @@ export function diffText(median: number | null, national: number | null) {
   const pct = Math.round((median / national - 1) * 100);
   if (pct === 0) return '全国とほぼ同じ';
   return `全国より${Math.abs(pct)}%${pct > 0 ? '高い' : '安い'}`;
+}
+
+// --- 集計 ---------------------------------------------------------------
+
+/* eslint-disable @typescript-eslint/no-explicit-any -- Supabase のクエリビルダーを受け渡すだけ */
+type Admin = { from: (t: string) => any; rpc: (fn: string, args: Record<string, unknown>) => any };
+type Query = any;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** PostgreSQL の percentile_cont と同じ（線形補間） */
+function percentile(sorted: number[], p: number) {
+  if (!sorted.length) return null;
+  const pos = (sorted.length - 1) * p;
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  return Math.round(sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo));
+}
+
+async function selectAll<T>(build: () => Query): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await build().range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data as T[]));
+    if (data.length < 1000) break;
+  }
+  return out;
+}
+
+/**
+ * まとめ項目（脱毛 全身（すべて）など）の集計。menu_area_stats() と同じ考え方をコードで行う：
+ * 美容クリニック（読み取り済み）ごとに、いちばん安い1回の料金を1つ数え、エリアごとの中央値を出す。
+ */
+async function groupRows(admin: Admin, codes: string[], pref: string | null): Promise<AreaRow[]> {
+  const [clinics, menus] = await Promise.all([
+    selectAll<{ id: string; prefecture: string | null; city: string | null }>(() =>
+      admin
+        .from('prospects')
+        .select('id, prefecture, city')
+        .eq('is_beauty', true)
+        .eq('crawl_status', 'done')
+        .not('prefecture', 'is', null)
+        .order('id')
+    ),
+    selectAll<{ prospect_id: string; std_price: number }>(() =>
+      admin
+        .from('prospect_menus')
+        .select('prospect_id, std_price')
+        .in('std_item', codes)
+        .gt('std_price', 0)
+        .is('removed_at', null)
+        .order('id')
+    ),
+  ]);
+  const minPrice = new Map<string, number>();
+  for (const m of menus) minPrice.set(m.prospect_id, Math.min(minPrice.get(m.prospect_id) ?? Infinity, m.std_price));
+  const areaOf = (c: { prefecture: string | null; city: string | null }) =>
+    pref ? (c.city ?? '（市区町村不明）') : (c.prefecture as string);
+
+  const national = clinics.flatMap((c) => (minPrice.has(c.id) ? [minPrice.get(c.id) as number] : []));
+  national.sort((a, b) => a - b);
+  const areas = new Map<string, { clinics: number; prices: number[] }>();
+  for (const c of clinics) {
+    if (pref && c.prefecture !== pref) continue;
+    const a = areas.get(areaOf(c)) ?? { clinics: 0, prices: [] };
+    a.clinics += 1;
+    if (minPrice.has(c.id)) a.prices.push(minPrice.get(c.id) as number);
+    areas.set(areaOf(c), a);
+  }
+  return [...areas.entries()]
+    .map(([area, a]) => {
+      a.prices.sort((x, y) => x - y);
+      return {
+        area,
+        clinics: a.clinics,
+        n: a.prices.length,
+        median: percentile(a.prices, 0.5),
+        p25: percentile(a.prices, 0.25),
+        p75: percentile(a.prices, 0.75),
+        national_n: national.length,
+        national_median: percentile(national, 0.5),
+        national_p25: percentile(national, 0.25),
+        national_p75: percentile(national, 0.75),
+      };
+    })
+    .sort((x, y) => y.clinics - x.clinics || x.area.localeCompare(y.area, 'ja'));
+}
+
+/** エリア相場の行（都道府県ごと／pref を渡すとその市区町村ごと） */
+export async function loadAreaRows(admin: Admin, code: string, pref: string | null): Promise<AreaRow[]> {
+  const codes = itemCodes(code);
+  if (codes.length > 1) return groupRows(admin, codes, pref);
+  const { data, error } = await admin.rpc('menu_area_stats', { p_item: code, p_pref: pref });
+  if (error) throw error;
+  return (data ?? []) as AreaRow[];
 }

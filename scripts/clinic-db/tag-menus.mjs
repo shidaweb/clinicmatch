@@ -6,6 +6,8 @@
 //   node scripts/clinic-db/tag-menus.mjs --dry-run --limit=200     # 書き込まずに結果を表示
 //   node scripts/clinic-db/tag-menus.mjs --dry-run --pref=山口県 --match=脱毛
 //   node scripts/clinic-db/tag-menus.mjs                            # 未タグのメニューをすべて（migration 0026 が必要）
+//   node scripts/clinic-db/tag-menus.mjs --retag --category=hair-removal --match=全身
+//                                       # タグ済みで当てはまらなかった（std_item が null の）メニューを付け直す
 //
 // - 料金があり、名前が代表メニューに関係しそうなものだけ AI に渡す。それ以外は「当てはまらない」として印だけ付ける
 // - std_tagged_at が入っているメニューは飛ばすので、途中で止めても続きから再開できる
@@ -23,7 +25,10 @@ const LIMIT = opt.limit ? Number(opt.limit) : Infinity;
 const BATCH = Number(opt.batch ?? 50);
 const CONCURRENCY = 4;
 const MODEL = process.env.CLAUDE_MODEL || 'claude-haiku-5-5';
-const ITEMS = JSON.parse(fs.readFileSync(new URL('../../src/data/std-items.json', import.meta.url), 'utf8'));
+// group（いくつかの代表メニューをまとめた集計用の項目）はタグには使わない
+const ITEMS = JSON.parse(fs.readFileSync(new URL('../../src/data/std-items.json', import.meta.url), 'utf8')).filter(
+  (i) => !i.group
+);
 const CODES = ITEMS.map((i) => i.code);
 
 // 代表メニューに関係しそうな名前（これに当たらないメニューは AI に渡さない）
@@ -57,7 +62,7 @@ ${ITEMS.map((i) => `- ${i.code}: ${i.label}`).join('\n')}
 
 当てはめ方:
 - 施術も部位も同じときだけ当てはめる。部位が違う・狭い（例: 全身の一部だけ、半顔、両頬）・広い（例: 全顔＋首）ものは null。
-- 医療脱毛の全身は、顔とVIOを含むかどうかで hr-body と hr-body-full を分ける。どちらか一方だけ含むもの、含むか分からないものは hr-body にしない（null）。
+- 医療脱毛の全身（1回）は、顔とVIOを含むかどうかで分ける。両方含まない → hr-body、両方含む → hr-body-full、どちらか一方だけ含む・書かれていなくて分からない → hr-body-other。腕・脚だけなど全身でないものは null。
 - HIFU はウルセラ（Ulthera）だけ ulthera-face。それ以外の HIFU（ウルトラセル、ダブロ、ソノクイーンなど）は hifu-face。
 - ピコ以外のレーザートーニング（YAG）は laser-toning-face。ピコトーニングは pico-toning-face。
 - ボトックスは額か眉間の「1部位」のときだけ。ヒアルロン酸は 1cc（1本、1シリンジ）のときだけ。
@@ -110,7 +115,9 @@ for (let from = 0; menus.length < LIMIT * 20 || LIMIT === Infinity; from += 1000
     .is('removed_at', null)
     .order('id')
     .range(from, from + 999);
-  if (HAS_COLUMNS) q = q.is('std_tagged_at', null);
+  if (HAS_COLUMNS && opt.retag) q = q.is('std_item', null).not('std_tagged_at', 'is', null);
+  else if (HAS_COLUMNS) q = q.is('std_tagged_at', null);
+  if (opt.category) q = q.eq('category_slug', opt.category);
   if (prospectFilter) q = q.in('prospect_id', prospectFilter.slice(0, 300));
   const { data, error } = await q;
   if (error) throw error;
@@ -120,7 +127,7 @@ for (let from = 0; menus.length < LIMIT * 20 || LIMIT === Infinity; from += 1000
 const match = opt.match ? new RegExp(opt.match, 'i') : null;
 const relevant = (m) => (m.price_min > 0 || m.price_text) && RELEVANT.test(m.name) && (!match || match.test(m.name));
 let toAsk = menus.filter(relevant);
-const skip = match ? [] : menus.filter((m) => !relevant(m));
+const skip = match || opt.retag ? [] : menus.filter((m) => !relevant(m));
 if (DRY) {
   // 試すときは偏らないように、ばらけさせて取る
   toAsk = toAsk.filter((_, k) => k % Math.max(1, Math.floor(toAsk.length / LIMIT)) === 0);

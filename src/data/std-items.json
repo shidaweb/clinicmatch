@@ -1,24 +1,78 @@
 [
-  { "code": "hr-body", "label": "医療脱毛 全身1回（顔・VIOなし）", "short": "脱毛 全身", "category": "hair-removal" },
+  {
+    "code": "hr-body-all",
+    "label": "医療脱毛 全身1回（顔・VIOの有無を問わない）",
+    "short": "脱毛 全身（すべて）",
+    "category": "hair-removal",
+    "group": ["hr-body", "hr-body-full", "hr-body-other"]
+  },
+  {
+    "code": "hr-body",
+    "label": "医療脱毛 全身1回（顔・VIOなし）",
+    "short": "脱毛 全身",
+    "category": "hair-removal"
+  },
   {
     "code": "hr-body-full",
     "label": "医療脱毛 全身1回（顔・VIO込み）",
     "short": "脱毛 全身＋顔・VIO",
     "category": "hair-removal"
   },
-  { "code": "hr-face", "label": "医療脱毛 顔全体1回", "short": "脱毛 顔", "category": "hair-removal" },
-  { "code": "hr-underarm", "label": "医療脱毛 両ワキ1回", "short": "脱毛 ワキ", "category": "hair-removal" },
-  { "code": "hr-vio", "label": "医療脱毛 VIO1回", "short": "脱毛 VIO", "category": "hair-removal" },
-  { "code": "hifu-face", "label": "HIFU 全顔1回（ウルセラ以外）", "short": "HIFU 全顔", "category": "hifu" },
-  { "code": "ulthera-face", "label": "ウルセラ 全顔1回", "short": "ウルセラ 全顔", "category": "hifu" },
+  {
+    "code": "hr-body-other",
+    "label": "医療脱毛 全身1回（顔・VIOの扱いが書かれていない、または片方だけ含む）",
+    "short": "脱毛 全身（その他）",
+    "category": "hair-removal",
+    "chip": false
+  },
+  {
+    "code": "hr-face",
+    "label": "医療脱毛 顔全体1回",
+    "short": "脱毛 顔",
+    "category": "hair-removal"
+  },
+  {
+    "code": "hr-underarm",
+    "label": "医療脱毛 両ワキ1回",
+    "short": "脱毛 ワキ",
+    "category": "hair-removal"
+  },
+  {
+    "code": "hr-vio",
+    "label": "医療脱毛 VIO1回",
+    "short": "脱毛 VIO",
+    "category": "hair-removal"
+  },
+  {
+    "code": "hifu-face",
+    "label": "HIFU 全顔1回（ウルセラ以外）",
+    "short": "HIFU 全顔",
+    "category": "hifu"
+  },
+  {
+    "code": "ulthera-face",
+    "label": "ウルセラ 全顔1回",
+    "short": "ウルセラ 全顔",
+    "category": "hifu"
+  },
   {
     "code": "thermage-face",
     "label": "サーマクール（サーマジック）全顔1回",
     "short": "サーマクール 全顔",
     "category": "rf"
   },
-  { "code": "potenza-face", "label": "ポテンツァ 全顔1回", "short": "ポテンツァ 全顔", "category": "rf" },
-  { "code": "dermapen-face", "label": "ダーマペン 全顔1回", "short": "ダーマペン 全顔", "category": "facial-care" },
+  {
+    "code": "potenza-face",
+    "label": "ポテンツァ 全顔1回",
+    "short": "ポテンツァ 全顔",
+    "category": "rf"
+  },
+  {
+    "code": "dermapen-face",
+    "label": "ダーマペン 全顔1回",
+    "short": "ダーマペン 全顔",
+    "category": "facial-care"
+  },
   {
     "code": "pico-toning-face",
     "label": "ピコトーニング 全顔1回",
@@ -37,14 +91,34 @@
     "short": "レーザートーニング",
     "category": "yag"
   },
-  { "code": "ipl-face", "label": "IPL・フォトフェイシャル 全顔1回", "short": "IPL 全顔", "category": "ipl" },
+  {
+    "code": "ipl-face",
+    "label": "IPL・フォトフェイシャル 全顔1回",
+    "short": "IPL 全顔",
+    "category": "ipl"
+  },
   {
     "code": "hydrafacial",
     "label": "ハイドラフェイシャル 1回（基本コース）",
     "short": "ハイドラフェイシャル",
     "category": "facial-care"
   },
-  { "code": "peel-face", "label": "ケミカルピーリング 全顔1回", "short": "ピーリング 全顔", "category": "facial-care" },
-  { "code": "botox-1area", "label": "ボトックス 額または眉間 1部位", "short": "ボトックス 1部位", "category": null },
-  { "code": "hyaluronic-1cc", "label": "ヒアルロン酸 1cc（1本）", "short": "ヒアルロン酸 1cc", "category": null }
+  {
+    "code": "peel-face",
+    "label": "ケミカルピーリング 全顔1回",
+    "short": "ピーリング 全顔",
+    "category": "facial-care"
+  },
+  {
+    "code": "botox-1area",
+    "label": "ボトックス 額または眉間 1部位",
+    "short": "ボトックス 1部位",
+    "category": null
+  },
+  {
+    "code": "hyaluronic-1cc",
+    "label": "ヒアルロン酸 1cc（1本）",
+    "short": "ヒアルロン酸 1cc",
+    "category": null
+  }
 ]

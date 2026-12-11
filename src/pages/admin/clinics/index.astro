@@ -6,7 +6,7 @@ import { getProfile } from '~/lib/auth';
 import { createSupabaseAdminClient } from '~/lib/supabase/server';
 import { MARKET_CATEGORIES, categoryName } from '~/lib/categories';
 import { PROSPECT_STATUS, CRAWL_STATUS, contactMeans } from '~/lib/prospects';
-import { stdItem } from '~/lib/areaStats';
+import { stdItem, itemCodes } from '~/lib/areaStats';
 
 const profile = await getProfile(Astro.cookies, Astro.locals as never);
 if (!profile || profile.role !== 'admin') return Astro.redirect('/auth/login');
@@ -73,7 +73,7 @@ let total = 0;
   if (q) query = query.or(`name.ilike.%${safe(q)}%,corp_name.ilike.%${safe(q)}%`);
   if (category || item) query = query.is('prospect_menus.removed_at', null);
   if (category) query = query.eq('prospect_menus.category_slug', category);
-  if (item) query = query.eq('prospect_menus.std_item', item).gt('prospect_menus.std_price', 0);
+  if (item) query = query.in('prospect_menus.std_item', itemCodes(item)).gt('prospect_menus.std_price', 0);
   if (city) query = query.eq('city', city);
   if (model) query = query.ilike('prospect_devices.model', `%${safe(model)}%`);
   if (contact === 'post') query = query.not('address', 'is', null);
