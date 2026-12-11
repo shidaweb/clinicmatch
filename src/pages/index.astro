@@ -7,7 +7,6 @@ import MarketNow from '~/components/MarketNow.astro';
 import HomeFaqs from '~/components/HomeFaqs.astro';
 import FAQPageJsonLd from '~/components/seo/FAQPageJsonLd.astro';
 import { homeFaqs } from '~/data/homeFaq';
-import { getPermalink } from '~/utils/permalinks';
 import { PREFECTURES } from '~/lib/marketplace';
 import { selectRecentDoneCases } from '~/lib/home-page';
 import { MARKET_CATEGORIES } from '~/lib/categories';
@@ -48,6 +47,29 @@ const flowSteps = [
   { num: '3', image: 'deal-signing', title: '合意したら契約', desc: '契約書のひな形は運営が用意します。合意後に、相手の連絡先を運営からお伝えします。' },
 ];
 
+const benefits = [
+  {
+    key: 'sell',
+    title: '出品する',
+    desc: '使わなくなった機器を載せられます。手数料は売れたときだけで、売値の6%（税別）です。',
+  },
+  {
+    key: 'find',
+    title: '在庫を探す',
+    desc: '在庫に問い合わせたり、探している機器を運営に伝えたりできます。',
+  },
+  {
+    key: 'market',
+    title: '相場と導入状況を見る',
+    desc: '施術料金のエリア相場や、どの機種を何院が使っているかを、市区町村まで見られます。',
+  },
+  {
+    key: 'inbox',
+    title: '運営とのやり取り',
+    desc: '運営からの連絡と、自分の出品や問い合わせの状況を1画面で確認できます。',
+  },
+];
+
 const promises = [
   { title: '運営は仲介役', desc: '売主にはなりません。取引はクリニック同士です。' },
   { title: '合意まで匿名', desc: '公開されるのは都道府県と市区町村までです。' },
@@ -66,12 +88,12 @@ const promises = [
             <h1 class="cm-heading home-title"><span>使わなくなった機器を、</span><span>必要なクリニックへ。</span></h1>
             <p class="home-description">
               <strong>探す方は無料。売る方は成約時のみ6%。</strong><br />
-              クリニック同士の中古機器の売り買いを、運営が仲介します。
+              無料の会員登録で、出品・問い合わせに加えて、エリアの施術相場や機種ごとの導入状況も見られます。
             </p>
-            <a href="#home-search-heading" class="home-buy-link cm-btn-primary">購入する機器を探す ↓</a>
-            <a href={getPermalink('contact/sell')} class="home-sell-link"
-              >売りたい方へ <span aria-hidden="true">↗</span></a
-            >
+            <div class="home-ctas">
+              <a href="/auth/register" class="cm-btn-primary home-register-link">無料で会員登録する</a>
+              <a href="#home-search-heading" class="home-sell-link">登録せずに在庫を見る <span aria-hidden="true">↓</span></a>
+            </div>
             <p class="home-privacy">組織名・連絡先は非公開。双方の合意後に開示します。</p>
           </div>
           <figure class="home-equipment-visual">
@@ -85,41 +107,106 @@ const promises = [
               alt="白い施術室に置かれたベッドと美容医療機器"
             />
           </figure>
-          <form action="/cases" method="get" class="home-search" aria-labelledby="home-search-heading">
-            <h2 id="home-search-heading">条件から機器を探す</h2>
-            <p class="home-search-description">メーカー・機種名やエリアで絞り込めます。</p>
-            <input type="hidden" name="view" value="active" />
-            <input type="hidden" name="type" value="listing" />
-            <div class="home-search-fields">
-              <label class="home-search-query"
-                ><span>メーカー・機種名</span><input
-                  type="search"
-                  name="q"
-                  placeholder="例：POTENZA、キャンデラ"
-                  class="cm-input"
-                /></label
-              >
-              <label
-                ><span>カテゴリ</span><select name="category" class="w-full min-w-0"
-                  ><option value="">すべて</option>{
-                    searchCategories.map(({ slug, label }) => <option value={slug}>{label}</option>)
-                  }</select
-                ></label
-              >
-              <label
-                ><span>エリア</span><select name="prefecture" class="w-full min-w-0"
-                  ><option value="">全国</option>{
-                    PREFECTURES.map((pref) => <option value={pref}>{pref}</option>)
-                  }</select
-                ></label
-              >
-              <button type="submit" class="cm-btn-dark home-search-submit"
-                >販売中の機器を探す <span aria-hidden="true">→</span></button
-              >
-              <a class="home-search-all" href="/cases?view=active&type=listing">条件を指定せず一覧を見る</a>
-            </div>
-          </form>
         </div>
+      </div>
+    </section>
+
+    <section class="home-benefits" aria-labelledby="home-benefits-heading">
+      <div class="max-w-content mx-auto px-4 sm:px-6">
+        <p class="home-benefits-kicker">会員登録は無料</p>
+        <h2 id="home-benefits-heading" class="cm-heading home-benefits-title">会員になると、マイページでこの4つができます。</h2>
+        <ol class="home-benefit-grid">
+          {
+            benefits.map(({ key, title, desc }, i) => (
+              <li class={`home-benefit home-benefit-${key}`}>
+                <div class="home-benefit-visual" aria-hidden="true">
+                  {key === 'sell' && (
+                    <div class="bv-calc">
+                      <p class="bv-cap">例：300万円で売れたとき</p>
+                      <div class="bv-row"><span>売値</span><b>3,000,000円</b></div>
+                      <div class="bv-row"><span>手数料 6%（税別）</span><b>180,000円</b></div>
+                      <div class="bv-row bv-muted"><span>売れなければ</span><b>0円</b></div>
+                    </div>
+                  )}
+                  {key === 'find' && (
+                    <div class="bv-choices">
+                      <span class="bv-chip bv-chip-strong">在庫に問い合わせる</span>
+                      <span class="bv-chip">探している機器を運営に伝える</span>
+                      <p class="bv-cap">見つかったら運営からメールでお知らせします</p>
+                    </div>
+                  )}
+                  {key === 'market' && (
+                    <div class="bv-rank">
+                      <p class="bv-cap">エリア相場（画面イメージ）</p>
+                      {[92, 78, 64, 51].map((w, n) => (
+                        <div class="bv-rank-row">
+                          <span class="bv-rank-n">{n + 1}</span>
+                          <span class="bv-rank-name" />
+                          <span class="bv-rank-bar" style={`width:${w}%`} />
+                        </div>
+                      ))}
+                      <p class="bv-cap">都道府県 → 市区町村まで</p>
+                    </div>
+                  )}
+                  {key === 'inbox' && (
+                    <ul class="bv-inbox">
+                      <li><span class="bv-dot" />運営からの連絡</li>
+                      <li><span class="bv-tag">出品</span>審査中</li>
+                      <li><span class="bv-tag">問い合わせ</span>回答待ち</li>
+                    </ul>
+                  )}
+                </div>
+                <p class="home-benefit-num">{String(i + 1).padStart(2, '0')}</p>
+                <h3 class="home-benefit-title">{title}</h3>
+                <p class="home-benefit-desc">{desc}</p>
+                {key === 'market' && <p class="home-benefit-note">クリニック名や連絡先は出さず、集計だけを表示します。</p>}
+              </li>
+            ))
+          }
+        </ol>
+        <div class="home-benefits-cta">
+          <a href="/auth/register" class="cm-btn-primary">無料で会員登録する</a>
+          <p>すでに会員の方は <a href="/auth/login" class="cm-link">ログイン</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-search-section">
+      <div class="max-w-content mx-auto px-4 sm:px-6">
+        <form action="/cases" method="get" class="home-search" aria-labelledby="home-search-heading">
+          <h2 id="home-search-heading">条件から機器を探す</h2>
+          <p class="home-search-description">メーカー・機種名やエリアで絞り込めます。</p>
+          <input type="hidden" name="view" value="active" />
+          <input type="hidden" name="type" value="listing" />
+          <div class="home-search-fields">
+            <label class="home-search-query"
+              ><span>メーカー・機種名</span><input
+                type="search"
+                name="q"
+                placeholder="例：POTENZA、キャンデラ"
+                class="cm-input"
+              /></label
+            >
+            <label
+              ><span>カテゴリ</span><select name="category" class="w-full min-w-0"
+                ><option value="">すべて</option>{
+                  searchCategories.map(({ slug, label }) => <option value={slug}>{label}</option>)
+                }</select
+              ></label
+            >
+            <label
+              ><span>エリア</span><select name="prefecture" class="w-full min-w-0"
+                ><option value="">全国</option>{
+                  PREFECTURES.map((pref) => <option value={pref}>{pref}</option>)
+                }</select
+              ></label
+            >
+            <button type="submit" class="cm-btn-dark home-search-submit"
+              >販売中の機器を探す <span aria-hidden="true">→</span></button
+            >
+            <a class="home-search-all" href="/cases?view=active&type=listing">条件を指定せず一覧を見る</a>
+          </div>
+        </form>
       </div>
     </section>
 
@@ -173,10 +260,6 @@ const promises = [
 </Layout>
 
 <style>
-  .home-buy-link {
-    margin-top: 24px;
-    margin-right: 20px;
-  }
   #home-search-heading {
     scroll-margin-top: 100px;
   }
@@ -192,7 +275,7 @@ const promises = [
   .home-intro-container {
     max-width: 1328px;
   }
-  .home-intro-grid .home-search {
+  .home-search-section .home-search {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: 1fr 2fr;
@@ -203,30 +286,30 @@ const promises = [
   .home-search-kinds {
     grid-column: 1;
   }
-  .home-intro-grid .home-search-kinds {
+  .home-search-section .home-search-kinds {
     margin-bottom: 0;
     border-bottom: 0;
     padding-bottom: 0;
   }
-  .home-intro-grid .home-search-fields {
+  .home-search-section .home-search-fields {
     grid-column: 2;
     grid-row: 1 / span 3;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .home-intro-grid .home-search-query {
+  .home-search-section .home-search-query {
     grid-column: 1 / -1;
   }
   @media (max-width: 767px) {
-    .home-intro-grid .home-search {
+    .home-search-section .home-search {
       display: block;
     }
     .home-equipment-visual {
       order: 0;
     }
-    .home-intro-grid .home-search-fields {
+    .home-search-section .home-search-fields {
       grid-template-columns: 1fr;
     }
-    .home-intro-grid .home-search-kinds {
+    .home-search-section .home-search-kinds {
       margin: 16px 0;
     }
   }
@@ -261,14 +344,24 @@ const promises = [
     line-height: 2;
     color: var(--plum-soft);
   }
+  .home-ctas {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 28px;
+    margin-top: 28px;
+  }
+  .home-register-link {
+    padding: 16px 28px;
+    font-size: 16px;
+  }
   .home-sell-link {
     display: inline-flex;
-    gap: 32px;
+    gap: 16px;
     align-items: center;
     border-bottom: 1px solid var(--rose-deep);
     padding: 12px 0;
-    margin-top: 24px;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--plum);
   }
@@ -384,9 +477,11 @@ const promises = [
       font-size: 14px;
       margin-top: 18px;
     }
-    .home-sell-link {
-      margin-top: 16px;
-      font-size: 15px;
+    .home-ctas {
+      margin-top: 22px;
+    }
+    .home-register-link {
+      width: 100%;
     }
     .home-privacy {
       margin-top: 14px;
@@ -441,6 +536,222 @@ const promises = [
     .home-flow {
       grid-template-columns: 1fr;
       gap: 20px;
+    }
+  }
+
+  /* ---- 会員になるとできること ---- */
+  .home-benefits {
+    padding: 80px 0 72px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .home-benefits-kicker {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--beam-deep);
+    background: var(--beam-tint);
+    border-radius: 999px;
+    padding: 4px 12px;
+  }
+  .home-benefits-title {
+    margin-top: 14px;
+    font-size: clamp(22px, 2.6vw, 30px);
+    font-weight: 600;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  .home-benefit-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 36px;
+  }
+  .home-benefit {
+    display: flex;
+    flex-direction: column;
+    background: var(--porcelain);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    padding: 20px;
+  }
+  .home-benefit-visual {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .home-benefit-num {
+    margin-top: 20px;
+    font-family: var(--font-num);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-mute);
+  }
+  .home-benefit-title {
+    margin-top: 4px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .home-benefit-desc {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.85;
+    color: var(--ink-soft);
+  }
+  .home-benefit-note {
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--ink-mute);
+  }
+  .bv-cap {
+    font-size: 11px;
+    color: var(--ink-mute);
+  }
+  .bv-calc .bv-cap {
+    margin-bottom: 8px;
+  }
+  .bv-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+  }
+  .bv-row b {
+    font-family: var(--font-num);
+    color: var(--ink);
+  }
+  .bv-muted b {
+    color: var(--mint-ink);
+  }
+  .bv-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bv-chip {
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    padding: 9px 10px;
+    font-weight: 700;
+    color: var(--ink);
+    text-align: center;
+  }
+  .bv-chip-strong {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+  .bv-rank {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .bv-rank-row {
+    display: grid;
+    grid-template-columns: 16px 44px 1fr;
+    align-items: center;
+    gap: 8px;
+  }
+  .bv-rank-n {
+    font-family: var(--font-num);
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .bv-rank-name {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--mist-deep);
+  }
+  .bv-rank-bar {
+    height: 10px;
+    border-radius: 3px;
+    background: var(--ink);
+    opacity: 0.85;
+  }
+  .bv-rank-row:first-of-type .bv-rank-bar {
+    background: var(--beam);
+    opacity: 1;
+  }
+  .bv-inbox {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bv-inbox li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .bv-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--beam);
+  }
+  .bv-tag {
+    font-size: 11px;
+    font-weight: 700;
+    background: var(--mist);
+    color: var(--ink-soft);
+    border-radius: var(--radius-xs);
+    padding: 2px 6px;
+  }
+  .home-benefits-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    margin-top: 36px;
+  }
+  .home-benefits-cta .cm-btn-primary {
+    padding: 16px 32px;
+    font-size: 16px;
+  }
+  .home-benefits-cta p {
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+  .home-search-section {
+    padding: 56px 0 0;
+  }
+  @media (max-width: 1023px) {
+    .home-benefit-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 639px) {
+    .home-benefits {
+      padding: 48px 0;
+    }
+    .home-benefit-grid {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-top: 24px;
+    }
+    .home-benefit-visual {
+      min-height: 0;
+    }
+    .home-benefits-cta .cm-btn-primary {
+      width: 100%;
+    }
+    .home-search-section {
+      padding-top: 40px;
     }
   }
 </style>
