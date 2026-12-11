@@ -452,39 +452,49 @@ const promises = [
     }
   }
   @media (max-width: 767px) {
+    /* スマホ: 写真→見出し→CTAを1画面に収める */
     .home-intro {
-      padding: 32px 0 40px;
+      padding: 0 0 28px;
     }
     .home-intro-grid {
       grid-template-columns: 1fr;
-      gap: 32px;
+      gap: 18px;
     }
     .home-equipment-visual {
+      order: -1;
       margin-inline: -16px;
     }
     .home-equipment-visual img {
       border-radius: 0;
+      height: clamp(150px, 24svh, 210px);
+      object-fit: cover;
+      object-position: center 60%;
     }
     .home-service {
-      font-size: 12px;
-      margin-bottom: 18px;
+      display: none;
     }
     .home-title {
-      font-size: clamp(27px, 7.8vw, 36px);
-      line-height: 1.65;
+      font-size: clamp(24px, 6.6vw, 30px);
+      line-height: 1.5;
     }
     .home-description {
-      font-size: 14px;
-      margin-top: 18px;
+      font-size: 13px;
+      line-height: 1.8;
+      margin-top: 12px;
     }
     .home-ctas {
-      margin-top: 22px;
+      margin-top: 16px;
+      gap: 4px 20px;
     }
     .home-register-link {
       width: 100%;
     }
+    .home-sell-link {
+      padding: 10px 0;
+      font-size: 14px;
+    }
     .home-privacy {
-      margin-top: 14px;
+      margin-top: 10px;
     }
     .home-search {
       padding: 20px 16px;
