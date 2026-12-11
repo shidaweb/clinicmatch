@@ -35,6 +35,8 @@ const CODES = ITEMS.map((i) => i.code);
 const RELEVANT =
   /脱毛|全身|ワキ|脇|VIO|ハイフ|HIFU|ウルセラ|ウルトラセル|ウルトラフォーマー|ダブロ|ソノクイーン|ULTRA|サーマ|Thermage|ポテンツァ|POTENZA|ダーマペン|Dermapen|ピコ|PICO|トーニング|スポット|シミ取り|IPL|フォト|ルメッカ|Lumecca|ライムライト|ステラ|BBL|ハイドラ|Hydra|ピーリング|ボトックス|ボツリヌス|ボトリヌス|ゼオミン|ニューロノックス|コアトックス|ヒアルロン|ジュビダーム|レスチレン|ボリューマ|ボリフト/i;
 
+const FACE = /顔|フェイス|face/i;
+
 const Tag = z.object({
   results: z.array(
     z.object({
@@ -61,11 +63,12 @@ const SYSTEM = `あなたは美容クリニックの料金表を、地域ごと�
 ${ITEMS.map((i) => `- ${i.code}: ${i.label}`).join('\n')}
 
 当てはめ方:
-- 施術も部位も同じときだけ当てはめる。部位が違う・狭い（例: 全身の一部だけ、半顔、両頬）・広い（例: 全顔＋首）ものは null。
+- 施術も部位も同じときだけ当てはめる（下の例外を除く）。部位が違う・狭い（例: 全身の一部だけ、半顔、両頬）・広い（例: 全顔＋首）ものは null。
 - 医療脱毛の全身（1回）は、顔とVIOを含むかどうかで分ける。両方含まない → hr-body、両方含む → hr-body-full、どちらか一方だけ含む・書かれていなくて分からない → hr-body-other。腕・脚だけなど全身でないものは null。
 - HIFU はウルセラ（Ulthera）だけ ulthera-face。それ以外の HIFU（ウルトラセル、ダブロ、ソノクイーンなど）は hifu-face。
 - ピコ以外のレーザートーニング（YAG）は laser-toning-face。ピコトーニングは pico-toning-face。
-- ボトックスは額か眉間の「1部位」のときだけ。ヒアルロン酸は 1cc（1本、1シリンジ）のときだけ。
+- 例外（この3つだけ）: レーザートーニング（ピコ以外）と IPL・フォト・光治療は、部位が書かれていなければ全顔とみなす（laser-toning-face / ipl-face）。ダーマペンは「全顔または二の腕」のように全顔と他の部位が同じ料金で選べると書かれているものも全顔とみなす（dermapen-face）。ただしダーマペンで部位が何も書かれていないものは null のまま。部位が書かれていて全顔でないもの（首・デコルテ・背中・両頬など）は従来どおり null。
+- ボトックスは額か眉間の「1部位」のときだけ。部位が書かれていないボトックスは null。ヒアルロン酸は 1cc（1本、1シリンジ）のときだけ。
 - 「ワキ」「わき」「脇」は、片側と明記されていなければ両ワキ（hr-underarm）とみなす。
 - 迷ったら null にする。無理に当てはめない。
 
@@ -172,7 +175,9 @@ async function tagBatch(batch) {
   const now = new Date().toISOString();
   const rows = batch.map((m, k) => {
     const r = byI.get(k);
-    const item = r?.std_item ?? null;
+    let item = r?.std_item ?? null;
+    // ダーマペンは部位（顔）が書かれているものだけ。AI が部位なしを全顔にしてしまうことがあるので、ここで外す
+    if (item === 'dermapen-face' && !FACE.test(`${m.name} ${m.price_text ?? ''}`)) item = null;
     let price = item ? (r.price_per_session ?? null) : null;
     if (price !== null && (price < 500 || price > 3000000)) price = null;
     return {
