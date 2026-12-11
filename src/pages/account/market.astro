@@ -1,0 +1,242 @@
+---
+/**
+ * 会員向けの「相場と導入状況」。運営画面のクリニック情報から、集計した数字だけを見せる。
+ * 院の名前・所在地・メール・フォーム・電話などは出さない（運営画面だけ）。
+ */
+export const prerender = false;
+import AccountLayout from '~/layouts/AccountLayout.astro';
+import AreaView from '~/components/admin/AreaView.astro';
+import { getProfile } from '~/lib/auth';
+import { createSupabaseAdminClient } from '~/lib/supabase/server';
+import { STD_ITEMS, stdItem, PREFECTURES, loadAreaRows, type AreaRow } from '~/lib/areaStats';
+import { loadDeviceRanking, type DeviceRow } from '~/lib/deviceStats';
+import { MARKET_CATEGORIES } from '~/lib/categories';
+
+const profile = await getProfile(Astro.cookies, Astro.locals as never);
+if (!profile) return Astro.redirect('/auth/login?redirect=/account/market');
+const admin = createSupabaseAdminClient(Astro.locals as never);
+
+const params = Astro.url.searchParams;
+const view = params.get('view') === 'devices' ? 'devices' : 'areas';
+const pref = PREFECTURES.includes(params.get('pref') ?? '') ? (params.get('pref') as string) : '';
+
+// エリア相場
+const item = stdItem((params.get('item') ?? '').trim())?.code ?? STD_ITEMS[0].code;
+const city = pref ? (params.get('city') ?? '').trim().slice(0, 40) : '';
+let prefRows: AreaRow[] = [];
+let cityRows: AreaRow[] = [];
+
+// よく使われている機器
+const category = MARKET_CATEGORIES.some((c) => c.slug === params.get('category')) ? (params.get('category') as string) : '';
+let devices: DeviceRow[] = [];
+let deviceClinics = 0;
+const TOP = 50;
+
+let error = '';
+try {
+  if (view === 'areas') {
+    [prefRows, cityRows] = await Promise.all([
+      loadAreaRows(admin, item, null),
+      pref ? loadAreaRows(admin, item, pref) : Promise.resolve([]),
+    ]);
+    if (!prefRows.some((r) => r.n > 0)) error = 'このメニューの料金はまだ集計できていません。';
+  } else {
+    ({ rows: devices, clinics: deviceClinics } = await loadDeviceRanking(admin, { pref, category }));
+  }
+} catch {
+  error = 'データを読めませんでした。時間をおいて再読み込みしてください。';
+}
+const maxClinics = Math.max(1, ...devices.slice(0, TOP).map((d) => d.clinics));
+const casesHref = (model: string) => `/cases?${new URLSearchParams({ q: model })}`;
+---
+
+<AccountLayout
+  metadata={{ title: '相場と導入状況｜マイページ' }}
+  title="相場と導入状況"
+  subtitle="全国の美容クリニックの公式サイトに載っている料金と機器を、運営が集計したものです。売る・買う価格の目安にお使いください。"
+>
+  <nav class="mk-tabs" aria-label="表示の切り替え">
+    <a href="/account/market" aria-current={view === 'areas' ? 'page' : undefined}>エリア相場（施術の料金）</a>
+    <a href="/account/market?view=devices" aria-current={view === 'devices' ? 'page' : undefined}>よく使われている機器</a>
+  </nav>
+
+  {
+    view === 'areas' ? (
+      <AreaView item={item} pref={pref} city={city} prefRows={prefRows} cityRows={cityRows} error={error} base="/account/market" showList={false} />
+    ) : (
+      <section aria-labelledby="mk-dev-h">
+        <form method="get" action="/account/market" class="mk-filter">
+          <input type="hidden" name="view" value="devices" />
+          <label>
+            <span>地域</span>
+            <select name="pref" class="cm-input">
+              <option value="">全国</option>
+              {PREFECTURES.map((p) => <option value={p} selected={p === pref}>{p}</option>)}
+            </select>
+          </label>
+          <label>
+            <span>種類</span>
+            <select name="category" class="cm-input">
+              <option value="">すべて</option>
+              {MARKET_CATEGORIES.map((c) => <option value={c.slug} selected={c.slug === category}>{c.name}</option>)}
+            </select>
+          </label>
+          <button type="submit" class="cm-btn-secondary">表示する</button>
+        </form>
+        <h2 id="mk-dev-h" class="mk-h">
+          {pref || '全国'}{category ? `の${MARKET_CATEGORIES.find((c) => c.slug === category)?.name}` : ''}で使われている機種
+        </h2>
+        {error ? (
+          <p role="alert" class="mk-note">{error}</p>
+        ) : devices.length ? (
+          <>
+            <p class="mk-note">機種が分かった {deviceClinics.toLocaleString('ja-JP')} 院のうち、その機種を使っている院の数です（上位{Math.min(TOP, devices.length)}機種）。</p>
+            <ol class="mk-list">
+              {devices.slice(0, TOP).map((d, i) => (
+                <li>
+                  <span class="mk-rank num">{i + 1}</span>
+                  <span class="mk-name">
+                    <strong>{d.model}</strong>
+                    <small>{[d.maker, d.category].filter((v) => v && v !== '—').join('・')}</small>
+                  </span>
+                  <span class="mk-bar" aria-hidden="true"><span style={`width:${((d.clinics / maxClinics) * 100).toFixed(1)}%`} /></span>
+                  <span class="mk-count num">{d.clinics.toLocaleString('ja-JP')}院</span>
+                  <a class="mk-link" href={casesHref(d.model)}>在庫を探す</a>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <p class="mk-note">この条件で機種が分かった院はまだありません。</p>
+        )}
+      </section>
+    )
+  }
+
+  <p class="mk-foot">
+    メニューや機器は各院の公式サイトから読み取った推定で、実際と違うことがあります。院ごとの名前や連絡先は表示していません。
+  </p>
+</AccountLayout>
+
+<style>
+  .mk-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+  }
+  .mk-tabs a {
+    padding: 8px 16px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 14px;
+    color: var(--ink-soft);
+    background: var(--surface);
+  }
+  .mk-tabs a[aria-current] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+    font-weight: 700;
+  }
+  .mk-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .mk-filter label {
+    display: grid;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .mk-filter select {
+    min-width: 180px;
+  }
+  .mk-h {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .mk-note {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+    margin-bottom: 16px;
+  }
+  .mk-list li {
+    display: grid;
+    grid-template-columns: 2em minmax(0, 1.4fr) minmax(0, 1fr) 4.5em auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .mk-list li:first-child {
+    border-top: 1px solid var(--line);
+  }
+  .mk-rank {
+    color: var(--ink-mute);
+    font-size: 13px;
+  }
+  .mk-name {
+    display: grid;
+    min-width: 0;
+  }
+  .mk-name strong {
+    overflow-wrap: anywhere;
+  }
+  .mk-name small {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .mk-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: var(--mist);
+    overflow: hidden;
+  }
+  .mk-bar span {
+    display: block;
+    height: 100%;
+    background: var(--beam, #2b6ca3);
+  }
+  .mk-count {
+    text-align: right;
+    font-weight: 700;
+  }
+  .mk-link {
+    font-size: 13px;
+    color: var(--beam-deep, var(--rose-deep));
+    text-decoration: underline;
+    white-space: nowrap;
+  }
+  .mk-foot {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--ink-soft);
+  }
+  @media (max-width: 639px) {
+    .mk-list li {
+      grid-template-columns: 2em minmax(0, 1fr) auto;
+      gap: 4px 10px;
+    }
+    .mk-bar {
+      grid-column: 2 / 3;
+    }
+    .mk-count {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    .mk-link {
+      grid-column: 3;
+      grid-row: 2;
+    }
+  }
+</style>

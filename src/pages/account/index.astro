@@ -99,7 +99,7 @@ const formatDate = (iso: string) =>
 const excerpt = (text: string) => (text.length > 60 ? `${text.slice(0, 60)}…` : text);
 ---
 
-<AccountLayout metadata={metadata} title="何をしますか" subtitle={`${displayName} さん`}>
+<AccountLayout metadata={metadata} title="マイページ" subtitle={`${displayName} さん`}>
   {
     loadFailed && (
       <p role="alert" class="border-l-2 border-danger p-4 mb-6 text-sm">
@@ -119,6 +119,14 @@ const excerpt = (text: string) => (text.length > 60 ? `${text.slice(0, 60)}…` 
       <span class="cm-btn-secondary account-choice-btn">在庫を見る</span>
     </a>
   </div>
+
+  <a href="/account/market" class="account-market">
+    <span>
+      <strong>相場と導入状況を見る</strong>
+      <span>全国の美容クリニックの施術料金（エリア相場）と、よく使われている機器の数をまとめています。</span>
+    </span>
+    <span aria-hidden="true">→</span>
+  </a>
 
   <section class="account-block" aria-labelledby="notice-heading">
     <h2 id="notice-heading">運営からの連絡</h2>
@@ -236,6 +244,34 @@ const excerpt = (text: string) => (text.length > 60 ? `${text.slice(0, 60)}…` 
   .account-choice .account-choice-btn {
     align-self: flex-start;
     margin-top: 8px;
+  }
+  .account-market {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin: -16px 0 40px;
+    padding: 18px 24px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .account-market:hover {
+    border-color: var(--plum-soft);
+  }
+  .account-market > span:first-child {
+    display: grid;
+    gap: 4px;
+  }
+  .account-market strong {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--plum);
+  }
+  .account-market > span:first-child span {
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--plum-soft);
   }
   .account-block {
     margin-bottom: 36px;

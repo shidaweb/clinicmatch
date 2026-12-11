@@ -27,8 +27,10 @@ type Props = {
   error?: string;
   /** フォームとリンクの行き先（ふだんはこのページ） */
   base?: string;
+  /** false なら「この条件の院を一覧で見る」を出さない（会員向け画面） */
+  showList?: boolean;
 };
-const { item, pref, city, prefRows, cityRows, error, base = '/admin/clinics/areas' } = Astro.props as Props;
+const { item, pref, city, prefRows, cityRows, error, base = '/admin/clinics/areas', showList = true } = Astro.props as Props;
 
 const BASE = base;
 const href = (p: { pref?: string; city?: string }) => {
@@ -207,9 +209,11 @@ const emptyCities = cityRows.filter((r) => r.n === 0);
                 </dd>
               </div>
             </dl>
-            <a class="cm-btn-primary ar-cta" href={listHref}>
-              この条件の院を一覧で見る
-            </a>
+            {showList && (
+              <a class="cm-btn-primary ar-cta" href={listHref}>
+                この条件の院を一覧で見る
+              </a>
+            )}
             <p class="ar-foot">1院につき、いちばん安い1回の料金を1つ数えています。</p>
           </section>
         </div>
