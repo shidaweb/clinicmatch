@@ -77,6 +77,10 @@ const maxMedian = Math.max(1, ...ranking.map((r) => r.median ?? 0), national.med
 const pct = (v: number | null) => `${(((v ?? 0) / maxMedian) * 100).toFixed(1)}%`;
 
 const label = stdItem(item)?.label ?? item;
+
+// 市区町村の表：料金が分かる院がある市区町村だけ表に出し、0院の市区町村は畳んでおく
+const pricedCities = cityRows.filter((r) => r.n > 0);
+const emptyCities = cityRows.filter((r) => r.n === 0);
 ---
 
 <div class="ar">
@@ -215,7 +219,7 @@ const label = stdItem(item)?.label ?? item;
             <h2 id="ar-city-h" class="ar-h">
               {pref}の市区町村
             </h2>
-            {cityRows.length ? (
+            {pricedCities.length ? (
               <div class="ar-tablewrap">
                 <table class="ar-table">
                   <thead>
@@ -227,7 +231,7 @@ const label = stdItem(item)?.label ?? item;
                     </tr>
                   </thead>
                   <tbody>
-                    {cityRows.map((r) => (
+                    {pricedCities.map((r) => (
                       <tr aria-current={r.area === city ? 'true' : undefined}>
                         <th scope="row">
                           <a href={href({ pref, city: r.area })}>{r.area}</a>
@@ -250,7 +254,22 @@ const label = stdItem(item)?.label ?? item;
                 </table>
               </div>
             ) : (
-              <p class="ar-muted">この都道府県のデータはまだありません。</p>
+              <p class="ar-muted">この都道府県には、まだ料金が分かる院がありません。</p>
+            )}
+            {emptyCities.length > 0 && (
+              <details class="ar-empty" open={emptyCities.some((r) => r.area === city)}>
+                <summary>料金データのない市区町村（{emptyCities.length}件）を表示</summary>
+                <ul>
+                  {emptyCities.map((r) => (
+                    <li>
+                      <a href={href({ pref, city: r.area })} aria-current={r.area === city ? 'true' : undefined}>
+                        {r.area}
+                      </a>
+                      <span class="num">{r.clinics}院</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
           </section>
         )}
@@ -505,6 +524,37 @@ const label = stdItem(item)?.label ?? item;
     display: block;
     color: var(--ink-mute);
     font-size: 11px;
+  }
+
+  .ar-empty {
+    margin-top: 12px;
+    font-size: 13px;
+  }
+  .ar-empty summary {
+    cursor: pointer;
+    color: var(--ink-soft);
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+  }
+  .ar-empty ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 8px;
+  }
+  .ar-empty li {
+    display: inline-flex;
+    gap: 6px;
+  }
+  .ar-empty a {
+    text-decoration: underline;
+  }
+  .ar-empty a[aria-current] {
+    font-weight: 700;
+  }
+  .ar-empty span {
+    color: var(--ink-mute);
   }
 
   /* ランキング */
