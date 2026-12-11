@@ -5,6 +5,7 @@ import { json, readObject, isUuid } from '~/lib/http';
 import { renderEmail } from '~/lib/emails/layout';
 import { sendAdminEmail } from '~/lib/notifications';
 import { getSiteUrl } from '~/lib/emails/helpers';
+import { notifySlack, quote } from '~/lib/slack';
 
 type Admin = ReturnType<typeof createSupabaseAdminClient>;
 type Locals = Parameters<typeof createSupabaseAdminClient>[0];
@@ -90,6 +91,16 @@ export function receiveIntake(legacy: boolean): APIRoute {
       } catch {
         console.error('[intake] notification failed; receipt retained', data.id);
       }
+      const topicLabel = ({ sell: '売りたい', buy: '買いたい', other: 'その他' } as Record<string, string>)[payload.topic] ?? payload.topic;
+      await notifySlack(
+        `💬 相談が届きました（${topicLabel}）`,
+        [
+          `${payload.contact_name ?? '名前なし'}${user ? '（会員）' : '（非会員）'}`,
+          `内容：\n${quote(payload.body)}`,
+        ],
+        `/admin/inbox/consultation/${data.id}`,
+        locals
+      );
     }
     return json({ success: true, id: data.id });
   };

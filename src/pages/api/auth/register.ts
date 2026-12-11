@@ -5,6 +5,7 @@ import { normalizeInvoiceNumber } from '~/lib/member-identity';
 import { getEmailConfirmRedirectUrl } from '~/lib/auth-url';
 import { readObject, isEmail } from '~/lib/http';
 import { hasSupabaseConfig } from '~/lib/env';
+import { notifySlack } from '~/lib/slack';
 
 export const prerender = false;
 
@@ -89,6 +90,18 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
   }
 
   const confirmationRequired = !authData.session;
+
+  await notifySlack(
+    '🆕 会員登録がありました',
+    [
+      `${name}（${accountType === 'corporate' ? '法人' : '個人'}）`,
+      `担当：${fullName}`,
+      `所在地：${prefecture}${city}`,
+      confirmationRequired ? '※メール認証待ち' : null,
+    ],
+    '/admin/members',
+    locals
+  );
 
   return json({
     success: true,

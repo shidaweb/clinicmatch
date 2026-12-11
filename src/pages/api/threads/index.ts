@@ -5,6 +5,7 @@ import { sendAdminEmail, sendUserEmail } from '~/lib/notifications';
 import { getUserEmail, getOrgPrimaryEmail } from '~/lib/emails/recipients';
 import { getSiteUrl, formatListingTitle } from '~/lib/emails/helpers';
 import * as emailTemplates from '~/lib/emails/templates';
+import { notifySlack, quote } from '~/lib/slack';
 
 export const prerender = false;
 
@@ -189,4 +190,13 @@ async function notifyComment(params: {
     adminUrl: `${siteUrl}/admin/threads/${params.threadId}`,
   });
   await sendAdminEmail(toAdmin.subject, toAdmin.html, params.locals as never);
+  await notifySlack(
+    params.isNewThread ? '❓ 新しい質問・コメントが届きました' : '❓ 質問・コメントの続きが届きました',
+    [
+      `${params.subjectType === 'listing' ? '出品' : '買いたい'}：${params.subjectTitle}`,
+      `内容：\n${quote(params.message)}`,
+    ],
+    `/admin/threads/${params.threadId}`,
+    params.locals
+  );
 }

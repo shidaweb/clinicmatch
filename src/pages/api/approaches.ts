@@ -9,6 +9,7 @@ import {
   formatListingTitle,
   formatWantedTitle,
 } from '~/lib/emails/helpers';
+import { notifySlack, quote } from '~/lib/slack';
 import * as emailTemplates from '~/lib/emails/templates';
 
 export const prerender = false;
@@ -84,6 +85,12 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
         adminUrl,
       });
       await sendAdminEmail(a.subject, a.html, locals as never);
+      await notifySlack(
+        '🙋 出品への問い合わせ（興味あり）が届きました',
+        [`機器：${title}（${category}・${area}）`, payload.message ? `内容：\n${quote(payload.message)}` : null],
+        new URL(adminUrl).pathname,
+        locals
+      );
     }
   } else if (kind === 'offer' && payload.wanted_request_id) {
     const { data: wanted } = await admin
@@ -121,6 +128,12 @@ export const POST: APIRoute = async ({ request, cookies, locals }) => {
         adminUrl,
       });
       await sendAdminEmail(a.subject, a.html, locals as never);
+      await notifySlack(
+        '🙋 買いたいへの提案（売れます）が届きました',
+        [`希望：${title}（${category}・${area}）`, payload.message ? `内容：\n${quote(payload.message)}` : null],
+        new URL(adminUrl).pathname,
+        locals
+      );
     }
   }
 
