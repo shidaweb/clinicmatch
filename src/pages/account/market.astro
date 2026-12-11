@@ -29,6 +29,7 @@ let cityRows: AreaRow[] = [];
 // よく使われている機器
 const category = MARKET_CATEGORIES.some((c) => c.slug === params.get('category')) ? (params.get('category') as string) : '';
 let devices: DeviceRow[] = [];
+let cities: { name: string; clinics: number }[] = [];
 let deviceClinics = 0;
 const TOP = 50;
 
@@ -41,7 +42,8 @@ try {
     ]);
     if (!prefRows.some((r) => r.n > 0)) error = 'このメニューの料金はまだ集計できていません。';
   } else {
-    ({ rows: devices, clinics: deviceClinics } = await loadDeviceRanking(admin, { pref, category }));
+    ({ rows: devices, clinics: deviceClinics, cities } = await loadDeviceRanking(admin, { pref, city, category }));
+    if (city && !cities.some((c) => c.name === city)) ({ rows: devices, clinics: deviceClinics } = await loadDeviceRanking(admin, { pref, category }));
   }
 } catch {
   error = 'データを読めませんでした。時間をおいて再読み込みしてください。';
@@ -69,11 +71,24 @@ const casesHref = (model: string) => `/cases?${new URLSearchParams({ q: model })
           <input type="hidden" name="view" value="devices" />
           <label>
             <span>地域</span>
-            <select name="pref" class="cm-input">
+            <select name="pref" class="cm-input" onchange="this.form.city && (this.form.city.value = ''); this.form.submit()">
               <option value="">全国</option>
               {PREFECTURES.map((p) => <option value={p} selected={p === pref}>{p}</option>)}
             </select>
           </label>
+          {pref && (
+            <label>
+              <span>市区町村</span>
+              <select name="city" class="cm-input">
+                <option value="">{pref}全体</option>
+                {cities.map((c) => (
+                  <option value={c.name} selected={c.name === city}>
+                    {c.name}（{c.clinics}院）
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             <span>種類</span>
             <select name="category" class="cm-input">
@@ -84,7 +99,7 @@ const casesHref = (model: string) => `/cases?${new URLSearchParams({ q: model })
           <button type="submit" class="cm-btn-secondary">表示する</button>
         </form>
         <h2 id="mk-dev-h" class="mk-h">
-          {pref || '全国'}{category ? `の${MARKET_CATEGORIES.find((c) => c.slug === category)?.name}` : ''}で使われている機種
+          {(pref && cities.some((c) => c.name === city) ? `${pref}${city}` : pref) || '全国'}{category ? `の${MARKET_CATEGORIES.find((c) => c.slug === category)?.name}` : ''}で使われている機種
         </h2>
         {error ? (
           <p role="alert" class="mk-note">{error}</p>
