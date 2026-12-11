@@ -81,8 +81,24 @@ const pct = (v: number | null) => `${(((v ?? 0) / maxMedian) * 100).toFixed(1)}%
 const label = stdItem(item)?.label ?? item;
 
 // 市区町村の表：料金が分かる院がある市区町村だけ表に出し、0院の市区町村は畳んでおく
-const pricedCities = cityRows.filter((r) => r.n > 0);
+const cityRanking = cityRows.filter((r) => r.n >= MIN_N && r.median).sort((a, b) => (b.median ?? 0) - (a.median ?? 0));
+const fewCities = cityRows.filter((r) => r.n > 0 && !cityRanking.includes(r));
 const emptyCities = cityRows.filter((r) => r.n === 0);
+const cityMax = Math.max(1, ...cityRanking.map((r) => r.median ?? 0), national.median ?? 0);
+const cityPct = (v: number | null) => `${(((v ?? 0) / cityMax) * 100).toFixed(1)}%`;
+
+// 右の欄に出す順位（「東京都の12市区町村中 2番目に高い」）
+const rankText = (() => {
+  if (cityRow) {
+    const i = cityRanking.findIndex((r) => r.area === city);
+    return i >= 0 ? `${pref}の${cityRanking.length}市区町村中 ${i + 1}番目に高い` : '';
+  }
+  if (prefRow) {
+    const i = ranking.findIndex((r) => r.area === pref);
+    return i >= 0 ? `全国${ranking.length}都道府県中 ${i + 1}番目に高い` : '';
+  }
+  return '';
+})();
 ---
 
 <div class="ar">
@@ -180,6 +196,7 @@ const emptyCities = cityRows.filter((r) => r.n === 0);
               中央値
               {!isNational && focus.n > 0 && <strong>{diffText(focus.median, national.median)}</strong>}
             </p>
+            {rankText && <p class="ar-rankpos">{rankText}</p>}
             {few && <p class="ar-note">料金の分かる院が{MIN_N}院未満なので参考値です。</p>}
             <dl class="ar-dl">
               <div>
@@ -221,44 +238,44 @@ const emptyCities = cityRows.filter((r) => r.n === 0);
         {pref && (
           <section class="ar-card" aria-labelledby="ar-city-h">
             <h2 id="ar-city-h" class="ar-h">
-              {pref}の市区町村
+              {pref}の市区町村ランキング<span>料金が分かる院が{MIN_N}院以上のところ・高い順。押すとその市区町村を表示</span>
             </h2>
-            {pricedCities.length ? (
-              <div class="ar-tablewrap">
-                <table class="ar-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">市区町村</th>
-                      <th scope="col">美容クリニック</th>
-                      <th scope="col">料金が分かる院</th>
-                      <th scope="col">中央値</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pricedCities.map((r) => (
-                      <tr aria-current={r.area === city ? 'true' : undefined}>
-                        <th scope="row">
-                          <a href={href({ pref, city: r.area })}>{r.area}</a>
-                        </th>
-                        <td class="num">{r.clinics}</td>
-                        <td class="num">{r.n}</td>
-                        <td class="num">
-                          {r.n >= MIN_N ? (
-                            <>
-                              {yen(r.median)}
-                              <small>{diffText(r.median, national.median)}</small>
-                            </>
-                          ) : (
-                            <span class="ar-muted">{r.n ? `${MIN_N}院未満` : '—'}</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {cityRanking.length ? (
+              <ol class="ar-rank" style={`--nat:${cityPct(national.median)}`}>
+                {cityRanking.map((r, i) => (
+                  <li class:list={{ 'is-sel': r.area === city }}>
+                    <a href={href({ pref, city: r.area })} aria-current={r.area === city ? 'true' : undefined}>
+                      <span class="ar-rank-no num">{i + 1}</span>
+                      <span class="ar-rank-name">{r.area}</span>
+                      <span class="ar-rank-bar">
+                        <span style={`width:${cityPct(r.median)};background:${tileColor(r.median, national.median).bg}`} />
+                      </span>
+                      <span class="ar-rank-val num">
+                        {yen(r.median)}
+                        <small>{r.n}院</small>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
             ) : (
-              <p class="ar-muted">この都道府県には、まだ料金が分かる院がありません。</p>
+              <p class="ar-muted">この都道府県には、料金が分かる院が{MIN_N}院以上の市区町村がまだありません。</p>
+            )}
+            {cityRanking.length > 0 && <p class="ar-foot">縦の線は全国の中央値（{yen(national.median)}）。色も全国とくらべた高さです。</p>}
+            {fewCities.length > 0 && (
+              <details class="ar-empty" open={fewCities.some((r) => r.area === city)}>
+                <summary>料金が分かる院が{MIN_N}院未満の市区町村（{fewCities.length}件・参考値）</summary>
+                <ul>
+                  {fewCities.map((r) => (
+                    <li>
+                      <a href={href({ pref, city: r.area })} aria-current={r.area === city ? 'true' : undefined}>
+                        {r.area}
+                      </a>
+                      <span class="num">{yen(r.median)}（{r.n}院）</span>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
             {emptyCities.length > 0 && (
               <details class="ar-empty" open={emptyCities.some((r) => r.area === city)}>
@@ -284,9 +301,10 @@ const emptyCities = cityRows.filter((r) => r.n === 0);
           </h2>
           {ranking.length ? (
             <ol class="ar-rank" style={`--nat:${pct(national.median)}`}>
-              {ranking.map((r) => (
+              {ranking.map((r, i) => (
                 <li class:list={{ 'is-sel': r.area === pref }}>
                   <a href={href({ pref: r.area })}>
+                    <span class="ar-rank-no num">{i + 1}</span>
                     <span class="ar-rank-name">{r.area}</span>
                     <span class="ar-rank-bar">
                       <span style={`width:${pct(r.median)};background:${tileColor(r.median, national.median).bg}`} />
@@ -568,7 +586,7 @@ const emptyCities = cityRows.filter((r) => r.n === 0);
   }
   .ar-rank a {
     display: grid;
-    grid-template-columns: 72px minmax(0, 1fr) 120px;
+    grid-template-columns: 2em 8em minmax(0, 1fr) 120px;
     gap: 12px;
     align-items: center;
     padding: 4px 6px;
@@ -595,6 +613,26 @@ const emptyCities = cityRows.filter((r) => r.n === 0);
     bottom: -3px;
     left: var(--nat);
     border-left: 2px solid var(--ink);
+  }
+  .ar-rank-no {
+    color: var(--ink-mute);
+    font-size: 12px;
+    text-align: right;
+  }
+  .ar-rank-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ar-rankpos {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--mist);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
   }
   .ar-rank-val {
     text-align: right;
@@ -625,7 +663,7 @@ const emptyCities = cityRows.filter((r) => r.n === 0);
       font-size: 34px;
     }
     .ar-rank a {
-      grid-template-columns: 56px minmax(0, 1fr) 92px;
+      grid-template-columns: 1.6em 6.5em minmax(0, 1fr) 92px;
       gap: 8px;
       font-size: 12px;
     }
